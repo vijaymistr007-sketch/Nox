@@ -339,7 +339,6 @@ fun SettingsScreen(
     }
     var logReturnSection by remember { mutableStateOf(SettingsSection.Menu) }
     var showLogLevelSheet by remember { mutableStateOf(false) }
-    var showSponsorSheet by remember { mutableStateOf(false) }
     // 各列表页的多选状态：顶栏「多选」开关在本页 Scaffold 里，所以状态必须提到这里统一持有。
     // 用普通 map（非 snapshot）新建容器，避免在组合期写快照状态；Compose 状态在 ListSelectionState 内部。
     val listSelections = remember { mutableMapOf<SettingsSection, ListSelectionState>() }
@@ -2161,7 +2160,6 @@ internal fun SettingsMenu(
     val appIconContext = LocalContext.current
     var appIcon by remember { mutableStateOf(AppIconManager.current(appIconContext)) }
     var showAppIconSheet by remember { mutableStateOf(false) }
-    var showSponsorSheet by remember { mutableStateOf(false) }
     val appIconScope = rememberCoroutineScope()
     Column(
         modifier = Modifier
@@ -2445,12 +2443,6 @@ internal fun SettingsMenu(
             )
             SettingsDivider()
             SettingsRow(
-                icon = FeatherIcons.Heart,
-                title = stringResource(R.string.settings_sponsor),
-                onClick = { showSponsorSheet = true }
-            )
-            SettingsDivider()
-            SettingsRow(
                 icon = FeatherIcons.Info,
                 title = stringResource(SettingsSection.About.titleRes),
                 onClick = { onOpen(SettingsSection.About) }
@@ -2480,9 +2472,6 @@ internal fun SettingsMenu(
         )
     }
 
-    if (showSponsorSheet) {
-        SponsorSheet(onDismiss = { showSponsorSheet = false })
-    }
 }
 
 /** 把某个槽位下的插件入口渲染成设置行；页面通过 [onOpen] 交给宿主挂 WebView。 */

@@ -11,7 +11,7 @@
 # 注意：apk 源分支 v3.21 需与 assets 内 alpine-rootfs 的 Alpine 分支一致（见 ContainerInstaller.ROOTFS_ASSET_VERSION）。
 # 不用 ContainerInstaller.INSTALL_VERSION 对照：那是「是否需要重装」的标记，刻意与 assets 的 Alpine 版本解耦。
 
-PROVISION_VERSION="provision-script-v9"
+PROVISION_VERSION="provision-script-v10"
 PROVISION_SKIPPED="provision-script-skipped"
 MARKER="/.provisioned"
 
@@ -149,104 +149,37 @@ if [ -f "$MARKER" ]; then
     if [ "$state" = "$PROVISION_SKIPPED" ]; then plog "用户曾选择手动安装，跳过菜单"; exit 0; fi
 fi
 
-plog "显示初始化菜单：PMGR=${PMGR:-未识别}"
+# ══ 入口 1：首次进入终端 → 自动安装默认环境（不弹菜单）══
+# 默认环境 = 基础工具（bash/curl/ripgrep/git）+ Node.js + Python 3。
+# 想装其他场景（Android/Flutter/Java/Go/Rust/PHP）随时执行 `nox` 打开环境安装菜单。
+if [ -z "$PMGR" ]; then
+    echo "未识别的包管理器（apk/apt-get/dnf/yum/pacman），跳过自动安装；可执行 nox 手动处理。" >&2
+    plog "未识别包管理器，跳过自动安装"
+    exit 0
+fi
 
-while :; do
-    echo ""
-    cat <<EOF
-${C_CYAN} _   _       ___      __  __${C_RESET}
-${C_CYAN}| \\ | |     / _ \\     \\ \\/ /${C_RESET}
-${C_CYAN}|  \\| |    | | | |     \\  / ${C_RESET}
-${C_CYAN}| |\\  |    | |_| |     /  \\ ${C_RESET}
-${C_CYAN}|_| \\_|     \\___/     /_/\\_\\${C_RESET}
-${C_YELLOW}══════════════════════════════════════════════${C_RESET}
-${C_BOLD}  容器初始化 · 选择安装方式${C_RESET}
-${C_YELLOW}══════════════════════════════════════════════${C_RESET}
-  ${C_GREEN}1. 自动安装依赖${C_RESET}（推荐）
-  ${C_GREEN}2. 环境安装${C_RESET}（按场景选择运行环境）
-  ${C_BOLD}3. 手动安装${C_RESET}（不再提示）
-  ${C_DIM}4. 退出${C_RESET}
-${C_YELLOW}══════════════════════════════════════════════${C_RESET}
-${C_DIM}  提示：之后随时可在终端执行命令 nox 打开环境安装${C_RESET}
-EOF
-    printf "请选择: "
-    if ! read choice; then
+echo ""
+echo "${C_CYAN}首次启动，正在自动安装默认环境${C_RESET}（基础工具 + Node.js + Python 3）"
+echo "${C_DIM}耗时较长，请保持 App 在前台；中断后可用 nox 命令手动安装。${C_RESET}"
+echo ""
+
+plog "自动安装默认环境：PMGR=$PMGR"
+pick_mirror
+setup_mirror
+if pkg_update; then
+    pkgs="$BASE_PKGS $(runtime_install node) $(runtime_install python)"
+    if pkg_add $pkgs; then
+        echo "$PROVISION_VERSION" > "$MARKER"
+        plog "自动安装完成，写入标记 $PROVISION_VERSION"
         echo ""
-        echo "输入中断，退出初始化"
-        break
+        echo "${C_GREEN}默认环境安装完成。${C_RESET}之后可用 ${C_BOLD}nox${C_RESET} 命令安装其他开发环境。"
+    else
+        echo ""
+        echo "${C_RED}安装失败。${C_RESET}可重新进入终端重试，或执行 nox 手动安装。"
+        plog "自动安装失败（pkg_add）"
     fi
-    case "$choice" in
-        1)
-            plog "用户选择 1（自动安装）"
-            echo ""
-            echo "${C_YELLOW}安装提示${C_RESET}："
-            echo "  · 安装耗时较长，建议开启「后台保活」并将 App 保持在前台"
-            echo "  · 安装过程中请勿切走或锁屏，否则进程可能被系统杀死导致安装中断"
-            echo ""
-            install_scenario common
-            rc=$?
-            case "$rc" in
-                0)
-                    echo "$PROVISION_VERSION" > "$MARKER"
-                    plog "自动安装完成，写入标记 $PROVISION_VERSION"
-                    echo ""
-                    echo "${C_GREEN}基础依赖安装完成，开始使用吧！${C_RESET}"
-                    break
-                    ;;
-                2)
-                    printf '\033[2J\033[H'
-                    echo "已取消安装，返回菜单。"
-                    ;;
-                *)
-                    echo ""
-                    echo "${C_RED}安装失败。可在 AI 对话中让 AI 读取本终端内容进行诊断修复，或重新进入终端重试。${C_RESET}"
-                    break
-                    ;;
-            esac
-            ;;
-        2)
-            plog "用户选择 2（环境安装）"
-            echo ""
-            echo "${C_YELLOW}安装提示${C_RESET}："
-            echo "  · 安装耗时较长，建议开启「后台保活」并将 App 保持在前台"
-            echo "  · 安装过程中请勿切走或锁屏，否则进程可能被系统杀死导致安装中断"
-            env_install_menu
-            echo "$PROVISION_VERSION" > "$MARKER"
-            plog "环境安装完成，写入标记 $PROVISION_VERSION"
-            echo ""
-            echo "${C_GREEN}环境安装完成，开始使用吧！${C_RESET}"
-            break
-            ;;
-        3)
-            plog "用户选择 3（手动安装）"
-            echo ""
-            echo "${C_YELLOW}手动安装提示${C_RESET}："
-            echo "  · ripgrep（rg）是必装工具，缺失会影响使用体验"
-            echo "  · git 是可视化版本管理操作的基础"
-            echo "  · MCP 工具依赖 python3 / nodejs 等运行时"
-            echo ""
-            printf "确认选择手动安装，不再提示吗？[y/N]: "
-            read manual_confirm
-            if [ "$manual_confirm" = "y" ] || [ "$manual_confirm" = "Y" ]; then
-                echo "$PROVISION_SKIPPED" > "$MARKER"
-                plog "确认手动安装，写入跳过标记"
-                echo "已选择手动安装，之后进入终端不再提示。"
-                break
-            else
-                printf '\033[2J\033[H'
-                echo "已取消，返回菜单。"
-            fi
-            ;;
-        4)
-            plog "用户选择 4（退出，下次仍提示）"
-            echo "已退出，下次进入终端仍会提示。"
-            break
-            ;;
-        *)
-            printf '\033[2J\033[H'
-            echo "${C_RED}无效输入，请重新选择。${C_RESET}"
-            ;;
-    esac
-done
-plog "初始化菜单结束"
-git_config
+else
+    echo ""
+    echo "${C_RED}更新软件包列表失败。${C_RESET}请检查网络后执行 nox 手动安装。"
+    plog "自动安装失败（pkg_update）"
+fi

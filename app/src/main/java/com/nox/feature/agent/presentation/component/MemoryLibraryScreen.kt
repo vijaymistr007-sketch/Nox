@@ -418,6 +418,12 @@ internal fun MemoryLibraryScreen(
                 showNewEditor = false
                 editorTarget = null
             },
+            onDelete = editorTarget?.let { target ->
+                {
+                    editorTarget = null
+                    deleteTarget = target
+                }
+            },
             onSave = { title, content, tags, folderPath ->
                 viewModel.save(editorTarget?.id, title, content, tags, folderPath) { ok ->
                     Toast.makeText(
@@ -599,6 +605,7 @@ private fun MemoryEditorDialog(
     folders: List<String>,
     initialFolder: String?,
     onDismiss: () -> Unit,
+    onDelete: (() -> Unit)? = null,
     onSave: (title: String, content: String, tags: List<String>, folderPath: String?) -> Unit
 ) {
     var title by remember(memory) { mutableStateOf(memory?.title.orEmpty()) }
@@ -687,7 +694,14 @@ private fun MemoryEditorDialog(
             }) { Text("保存") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            Row {
+                if (onDelete != null) {
+                    TextButton(onClick = onDelete) {
+                        Text("删除", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text("取消") }
+            }
         }
     )
 }

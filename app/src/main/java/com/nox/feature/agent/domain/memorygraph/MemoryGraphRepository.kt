@@ -470,6 +470,7 @@ class MemoryGraphRepository @Inject constructor(
         isDocumentNode = isDocumentNode,
         createdAt = createdAt,
         updatedAt = updatedAt,
-        lastAccessedAt = lastAccessedAt
+        lastAccessedAt = lastAccessedAt,
+        embedding = embedding
     )
 }

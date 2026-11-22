@@ -26,7 +26,9 @@ data class Memory(
     val createdAt: Long,
     val updatedAt: Long,
     val lastAccessedAt: Long,
-    val tags: List<String> = emptyList()
+    val tags: List<String> = emptyList(),
+    /** 向量嵌入，未配置云 embedding 时为 null。 */
+    val embedding: ByteArray? = null
 )
 
 /** 记忆边（领域模型）。 */

@@ -52,7 +52,8 @@ class MemoryExtractionProviderResolver @Inject constructor(
     }
 
     private suspend fun firstEnabled(): AIProviderConfig? =
-        aiProviderRepository.getAllProviders().firstOrNull { it.isEnabled && it.hasUsableApiKey }
+        aiProviderRepository.getAllProviders().firstOrNull()
+            ?.firstOrNull { it.isEnabled && it.hasUsableApiKey }
 
     private fun AIProviderConfig.withModel(model: String): AIProviderConfig =
         if (model.isBlank()) this else copy(selectedModel = model)

@@ -143,17 +143,17 @@ class MemorySearchEngine @Inject constructor(
             val baseBoost = GRAPH_BASE_BOOST * edgeWeight
             seeds.forEach { (seedId, seedParts) ->
                 val seedScore = seedParts.total
-                bySource[seedId].orEmpty().forEach { edge ->
-                    val propagated = seedScore * edge.weight * edgeWeight + baseBoost
-                    add(edge.targetId) {
-                        edge += propagated
+                bySource[seedId].orEmpty().forEach { link ->
+                    val propagated = seedScore * link.weight * edgeWeight + baseBoost
+                    add(link.targetId) {
+                        this.edge += propagated
                         total += propagated
                     }
                 }
-                byTarget[seedId].orEmpty().forEach { edge ->
-                    val propagated = seedScore * edge.weight * edgeWeight + baseBoost
-                    add(edge.sourceId) {
-                        edge += propagated
+                byTarget[seedId].orEmpty().forEach { link ->
+                    val propagated = seedScore * link.weight * edgeWeight + baseBoost
+                    add(link.sourceId) {
+                        this.edge += propagated
                         total += propagated
                     }
                 }

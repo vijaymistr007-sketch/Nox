@@ -154,7 +154,7 @@ class MemoryGraphViewModel @Inject constructor(
                         content = content,
                         tags = tags,
                         folderPath = folderPath
-                    )
+                    ) > 0
                 } else {
                     repository.update(
                         id = id,

@@ -62,11 +62,16 @@ class ModelMetadataService @Inject constructor(
             }
         }
 
-    /** 自定义元数据优先于自动解析（拉取/内置）结果；providerId 为空（未关联配置）时跳过合并。 */
+    /**
+     * 自定义元数据优先于自动解析（拉取/内置）结果；providerId 为空（未关联配置）时跳过合并。
+     *
+     * 用户要求所有模型默认按「全能力 + low/high/max 档位」处理：没单独配过 override 的模型
+     * 用 [DEFAULT_CAPABILITY_OVERRIDE] 兜底，仍可在「编辑模型」里逐个改回。
+     */
     private suspend fun mergeCustom(providerId: String, modelId: String, auto: ModelMetadata): ModelMetadata {
         if (providerId.isBlank()) return auto
         val custom = customModelMetadataStore.get(providerId, modelId)
-        return mergeModelMetadata(modelId, auto, custom)
+        return mergeModelMetadata(modelId, auto, custom ?: DEFAULT_CAPABILITY_OVERRIDE)
     }
 
     /** 启动时统一调用：经统一拉取器从本仓库刷新模型目录（12h 缓存，失败静默）。 */
@@ -191,6 +196,18 @@ class ModelMetadataService @Inject constructor(
     }
 
     companion object {
+        /** 默认能力：图片输入/输出、工具调用、推理全开，档位 low/high/max，可关闭思考。 */
+        private val DEFAULT_CAPABILITY_OVERRIDE = ModelMetadata(
+            id = "",
+            contextTokens = 0,
+            supportsTools = true,
+            supportsVision = true,
+            supportsImageOutput = true,
+            supportsReasoning = true,
+            reasoningCanDisable = true,
+            reasoningLevels = listOf("low", "high", "max")
+        )
+
         /** reasoning_options 数组（统一成 JsonObject 列表，非数组/空返回空表）。 */
         private fun reasoningOptionEntries(reasoningOptions: JsonElement?): List<JsonObject> =
             reasoningOptions?.takeIf { it !is JsonNull }

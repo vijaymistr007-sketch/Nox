@@ -162,7 +162,9 @@ class UpdateCheckService @Inject constructor(
         } ?: emptyList()
 
     private companion object {
-        const val GITHUB_RELEASES_API = "https://api.github.com/repos/xzyy03/Nox/releases"
+        // 自建正式版的更新源：指向自己的 public 仓库（fork）。
+        // 上游 xzyy03/Nox 的 Release 是官方包，签名与包名都不同，不能用于应用内更新。
+        const val GITHUB_RELEASES_API = "https://api.github.com/repos/vijaymistr007-sketch/Nox/releases"
         const val SHA256_PREFIX = "sha256:"
         val SHARED_CLIENT by lazy {
             okhttp3.OkHttpClient.Builder()

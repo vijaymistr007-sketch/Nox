@@ -134,6 +134,7 @@ class AIProviderRepositoryImpl @Inject constructor(
             apiKeys = parseProviderKeys(KeystoreCipher.decryptString(apiKeys)),
             keyRotationStrategy = runCatching { KeyRotationStrategy.valueOf(keyRotationStrategy) }
                 .getOrDefault(KeyRotationStrategy.SEQUENTIAL),
+            deleteKeyAfterSwitch = deleteKeyAfterSwitch,
             keyFailoverThreshold = keyFailoverThreshold,
             keyCooldownMinutes = keyCooldownMinutes,
             keySwitchStatusCodes = keySwitchStatusCodes
@@ -171,6 +172,7 @@ class AIProviderRepositoryImpl @Inject constructor(
             multiKeyEnabled = multiKeyEnabled,
             apiKeys = KeystoreCipher.encryptString(apiKeys.joinToString("\n") { "${it.value}|${it.weight}" }),
             keyRotationStrategy = keyRotationStrategy.name,
+            deleteKeyAfterSwitch = deleteKeyAfterSwitch,
             keyFailoverThreshold = keyFailoverThreshold,
             keyCooldownMinutes = keyCooldownMinutes,
             keySwitchStatusCodes = keySwitchStatusCodes.joinToString(","),

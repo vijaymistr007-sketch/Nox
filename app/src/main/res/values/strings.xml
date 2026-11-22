@@ -2024,6 +2024,8 @@
     <string name="provider_multi_key_status_codes_hint">逗号分隔，留空使用默认 401,402,403,429</string>
     <string name="provider_multi_key_cooldown">冷却时长</string>
     <string name="provider_multi_key_cooldown_desc">被切走的 Key 隔多久重新纳入候选</string>
+    <string name="provider_multi_key_delete_after_switch">用完即删</string>
+    <string name="provider_multi_key_delete_after_switch_desc">切到下一个 Key 后把上一个从列表里删掉，适合一次性额度 Key</string>
     <string name="provider_multi_key_cooldown_value">%1$d 分钟</string>
     <string name="provider_multi_key_cooldown_off">不冷却</string>
     <string name="proxy_test_url_label">测试地址</string>

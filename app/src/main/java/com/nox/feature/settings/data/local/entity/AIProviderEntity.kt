@@ -17,6 +17,8 @@ data class AIProviderEntity(
     val apiKeys: String = "",
     /** 多 Key 取用策略：SEQUENTIAL / ROUND_ROBIN。 */
     val keyRotationStrategy: String = "SEQUENTIAL",
+    /** 用完即删：切到下一个 Key 后把上一个从列表里删掉（适合一次性额度 Key）。 */
+    val deleteKeyAfterSwitch: Boolean = false,
     /** 已废弃：「连续失败达阈值才切」的旧阈值，保留列以兼容旧数据库（SQLite 3.18 无 DROP COLUMN）。 */
     val keyFailoverThreshold: Int = 2,
     /** 被切走的 Key 冷却分钟数；0 表示不冷却。 */

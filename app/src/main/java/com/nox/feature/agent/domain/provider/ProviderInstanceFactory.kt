@@ -5,8 +5,10 @@ import com.nox.feature.agent.data.remote.gemini.GeminiApi
 import com.nox.feature.agent.data.remote.openai.OpenAIApi
 import com.nox.feature.settings.data.remote.ModelMetadataService
 import com.nox.feature.settings.data.repository.GeneralSettingsRepository
+import com.nox.core.util.FileLogger
 import com.nox.feature.settings.data.repository.ProviderKeyRotator
 import com.nox.feature.settings.domain.model.AIProviderConfig
+import com.nox.feature.settings.domain.repository.AIProviderRepository
 import com.nox.feature.settings.domain.model.ProviderType
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -27,7 +29,8 @@ class ProviderInstanceFactory @Inject constructor(
     private val geminiApi: GeminiApi,
     private val keyRotator: ProviderKeyRotator,
     private val modelMetadataService: ModelMetadataService,
-    private val generalSettingsRepository: GeneralSettingsRepository
+    private val generalSettingsRepository: GeneralSettingsRepository,
+    private val aiProviderRepository: AIProviderRepository
 ) {
 
     suspend fun create(config: AIProviderConfig, scopeId: String?): AIProvider {
@@ -60,6 +63,28 @@ class ProviderInstanceFactory @Inject constructor(
                                 "「${config.name}」的 ${activeKeys.size} 个 Key 均失败：${error.message ?: error.javaClass.simpleName}",
                                 error
                             )
+                        }
+                        // 用完即删：切换成功后把失败的 Key 从配置里移除。
+                        // 重新读最新配置再写，避免覆盖用户同时改的其它字段。
+                        if (config.deleteKeyAfterSwitch) {
+                            runCatching {
+                                val latest = aiProviderRepository.getProviderById(config.id) ?: config
+                                val remaining = latest.apiKeys.filter { it.value != failedKey }
+                                if (remaining.isNotEmpty()) {
+                                    aiProviderRepository.saveProvider(
+                                        latest.copy(
+                                            apiKeys = remaining,
+                                            apiKey = remaining.first().value
+                                        )
+                                    )
+                                    FileLogger.i(
+                                        TAG,
+                                        "用完即删：已移除 Key ${failedKey.takeLast(4)}，剩余 ${remaining.size} 个"
+                                    )
+                                }
+                            }.onFailure {
+                                FileLogger.w(TAG, "用完即删：移除 Key 失败", it)
+                            }
                         }
                         KeySwitchOutcome(
                             newKey = switched.newKey,

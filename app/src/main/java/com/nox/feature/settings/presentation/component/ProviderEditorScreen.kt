@@ -68,6 +68,7 @@ import android.content.ClipData
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.nox.core.ui.AppSwitch
@@ -204,6 +205,7 @@ fun ProviderEditorScreen(
     var multiKeyEnabled by remember { mutableStateOf(initialProvider?.multiKeyEnabled ?: false) }
     val apiKeys = remember { mutableStateListOf<ProviderKey>().apply { addAll(initialProvider?.apiKeys ?: emptyList()) } }
     var keyRotationStrategy by remember { mutableStateOf(initialProvider?.keyRotationStrategy ?: KeyRotationStrategy.SEQUENTIAL) }
+    var deleteKeyAfterSwitch by remember { mutableStateOf(initialProvider?.deleteKeyAfterSwitch ?: false) }
     var keyCooldownMinutes by remember { mutableIntStateOf(initialProvider?.keyCooldownMinutes ?: 5) }
     var keySwitchStatusCodes by remember {
         mutableStateOf(initialProvider?.keySwitchStatusCodes?.joinToString(",") ?: "")
@@ -315,6 +317,7 @@ fun ProviderEditorScreen(
         multiKeyEnabled = multiKeyEnabled,
         apiKeys = apiKeys.toList(),
         keyRotationStrategy = keyRotationStrategy,
+        deleteKeyAfterSwitch = deleteKeyAfterSwitch,
         keyCooldownMinutes = keyCooldownMinutes,
         keySwitchStatusCodes = keySwitchStatusCodes.split(",").mapNotNull { it.trim().toIntOrNull() },
         baseUrl = baseUrl.ifBlank { defaultProviderBaseUrl(type) },
@@ -1056,10 +1059,12 @@ fun ProviderEditorScreen(
         ProviderKeysPage(
             keys = apiKeys,
             strategy = keyRotationStrategy,
+            deleteKeyAfterSwitch = deleteKeyAfterSwitch,
             cooldownMinutes = keyCooldownMinutes,
             switchStatusCodes = keySwitchStatusCodes,
             onBack = { showKeysPage = false },
             onSetStrategy = { keyRotationStrategy = it },
+            onSetDeleteKeyAfterSwitch = { deleteKeyAfterSwitch = it },
             onSetCooldownMinutes = { keyCooldownMinutes = it },
             onSetSwitchStatusCodes = { keySwitchStatusCodes = it }
         )
@@ -2151,10 +2156,12 @@ private fun keyRotationStrategyLabel(strategy: KeyRotationStrategy): String = st
 private fun ProviderKeysPage(
     keys: MutableList<ProviderKey>,
     strategy: KeyRotationStrategy,
+    deleteKeyAfterSwitch: Boolean,
     cooldownMinutes: Int,
     switchStatusCodes: String,
     onBack: () -> Unit,
     onSetStrategy: (KeyRotationStrategy) -> Unit,
+    onSetDeleteKeyAfterSwitch: (Boolean) -> Unit,
     onSetCooldownMinutes: (Int) -> Unit,
     onSetSwitchStatusCodes: (String) -> Unit
 ) {
@@ -2288,6 +2295,19 @@ private fun ProviderKeysPage(
             item { SettingsGroupHeader(text = stringResource(R.string.provider_multi_key_strategy)) }
             item {
                 SettingsGroup {
+                    SettingsRow(
+                        icon = null,
+                        title = stringResource(R.string.provider_multi_key_delete_after_switch),
+                        subtitle = stringResource(R.string.provider_multi_key_delete_after_switch_desc),
+                        onClick = { onSetDeleteKeyAfterSwitch(!deleteKeyAfterSwitch) },
+                        trailing = {
+                            Switch(
+                                checked = deleteKeyAfterSwitch,
+                                onCheckedChange = onSetDeleteKeyAfterSwitch
+                            )
+                        }
+                    )
+                    SettingsDivider()
                     KeyRotationStrategy.entries.forEachIndexed { index, item ->
                         if (index > 0) SettingsDivider()
                         SettingsRow(

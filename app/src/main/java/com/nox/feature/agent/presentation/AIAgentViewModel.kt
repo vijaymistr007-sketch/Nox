@@ -2300,6 +2300,7 @@ class AIAgentViewModel @Inject constructor(
                             viewModelScope.launch(Dispatchers.IO) {
                                 runCatching {
                                     memoryGraphRepository.ensureDefaultSpace()
+                                    var queued = 0
                                     snapshot.forEach { ui ->
                                         if (ui.role == MessageRole.USER || ui.role == MessageRole.ASSISTANT) {
                                             memoryGraphRepository.enqueueCandidate(
@@ -2308,8 +2309,15 @@ class AIAgentViewModel @Inject constructor(
                                                 messageId = ui.id,
                                                 content = ui.content
                                             )
+                                            queued++
                                         }
                                     }
+                                    com.nox.core.util.FileLogger.i(
+                                        "MemoryEnqueue",
+                                        "入队 snapshot=${snapshot.size} queued=$queued session=$sessionId"
+                                    )
+                                }.onFailure {
+                                    com.nox.core.util.FileLogger.e("MemoryEnqueue", "入队失败", it)
                                 }
                             }
                         }

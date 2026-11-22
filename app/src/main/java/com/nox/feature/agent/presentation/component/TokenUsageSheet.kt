@@ -257,11 +257,8 @@ private fun contextProgressColor(progress: Float): Color = when {
 private fun formatPercent(part: Long, total: Long): String =
     if (total <= 0) "—" else String.format(Locale.US, "%.1f%%", part * 100.0 / total)
 
-private fun formatTokens(value: Long): String = when {
-    value >= 1_000_000 -> String.format(Locale.US, "%.2fM", value / 1_000_000.0)
-    value >= 10_000 -> String.format(Locale.US, "%.1fK", value / 1000.0)
-    else -> String.format(Locale.US, "%,d", value)
-}
+// Token 数字统一用纯数字（带千分位），不再缩写为 K/M——上下文与缓存命中需要精确值。
+private fun formatTokens(value: Long): String = String.format(Locale.US, "%,d", value)
 
 private fun formatSeconds(millis: Double?): String = when {
     millis == null || millis <= 0.0 -> "—"

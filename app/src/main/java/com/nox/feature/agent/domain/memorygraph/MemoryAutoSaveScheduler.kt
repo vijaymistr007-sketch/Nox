@@ -70,6 +70,7 @@ class MemoryAutoSaveScheduler @Inject constructor(
                 if (now < next) continue
 
                 val pending = repository.pendingCandidates(space.id)
+                FileLogger.i(TAG, "tick space=${space.id} pending=${pending.size} interval=${intervalMs / 60_000}min")
                 if (pending.size < MIN_CANDIDATES) {
                     nextRunAt[space.id] = now + intervalMs
                     continue

@@ -96,8 +96,9 @@ class SubAgentEventBusTest {
         // 预留未落地时 active 集合还是空，但计数必须把预留算进去，否则并行的创建会双双通过检查
         assertEquals(0, bus.activeSubSessionIds.value.size)
         assertEquals(3, bus.activeCount)
-        assertFalse("3 预留 + 3 再要 > 5，应拒绝", bus.tryReserveSlots(3))
-        assertTrue("3 预留 + 2 再要 = 5，应允许", bus.tryReserveSlots(2))
+        val limit = SubAgentEventBus.MAX_RUNNING
+        assertFalse("3 预留 + 超出上限的请求应拒绝", bus.tryReserveSlots(limit - 3 + 1))
+        assertTrue("3 预留 + 补满上限应允许", bus.tryReserveSlots(limit - 3))
     }
 
     @Test

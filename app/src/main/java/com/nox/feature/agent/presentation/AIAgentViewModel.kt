@@ -186,6 +186,7 @@ class AIAgentViewModel @Inject constructor(
     private val phoneTaskTracker: com.nox.feature.device.PhoneTaskTracker,
     private val phoneControlManager: com.nox.feature.device.PhoneControlManager,
     private val memoryGraphRepository: com.nox.feature.agent.domain.memorygraph.MemoryGraphRepository,
+    private val memoryAutoSaveScheduler: com.nox.feature.agent.domain.memorygraph.MemoryAutoSaveScheduler,
     @param:ApplicationContext private val context: Context
 ) : ViewModel(), SlashCommandContext {
 
@@ -2316,6 +2317,8 @@ class AIAgentViewModel @Inject constructor(
                                         "MemoryEnqueue",
                                         "入队 snapshot=${snapshot.size} queued=$queued session=$sessionId"
                                     )
+                                    // 实时抽取：本轮结束立即跑一次，不等定时器。
+                                    memoryAutoSaveScheduler.runOnce(force = true)
                                 }.onFailure {
                                     com.nox.core.util.FileLogger.e("MemoryEnqueue", "入队失败", it)
                                 }

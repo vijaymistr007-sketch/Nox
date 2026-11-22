@@ -34,7 +34,8 @@ class MemoryAutoSaveScheduler @Inject constructor(
     private companion object {
         const val TAG = "MemoryAutoSave"
         const val TICK_MS = 60_000L
-        const val MIN_CANDIDATES = 5
+        /** 实时模式：一轮问答就抽，不再攒到 5 条。 */
+        const val MIN_CANDIDATES = 1
         const val MAX_MESSAGES = 10
         const val MAX_CANDIDATES_PER_RUN = 20
         const val MAX_CANDIDATES_PER_CHAT = 20
@@ -57,7 +58,11 @@ class MemoryAutoSaveScheduler @Inject constructor(
         }
     }
 
-    suspend fun runOnce() {
+    /**
+     * 跑一轮抽取。[force] 为 true 时跳过间隔限制——对话刚结束时调用，
+     * 让记忆实时落库，而不是等下一个 5 分钟窗口。
+     */
+    suspend fun runOnce(force: Boolean = false) {
         if (!running.compareAndSet(false, true)) return
         try {
             repository.ensureDefaultSpace()
@@ -67,7 +72,7 @@ class MemoryAutoSaveScheduler @Inject constructor(
                 val settings = repository.searchSettingsEntity(space.id)
                 val intervalMs = settings.autoSaveIntervalMinutes.coerceIn(1, 30) * 60_000L
                 val next = nextRunAt.getOrPut(space.id) { now + intervalMs }
-                if (now < next) continue
+                if (!force && now < next) continue
 
                 val pending = repository.pendingCandidates(space.id)
                 FileLogger.i(TAG, "tick space=${space.id} pending=${pending.size} interval=${intervalMs / 60_000}min")

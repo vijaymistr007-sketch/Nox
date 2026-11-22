@@ -2029,7 +2029,7 @@ fun AIChatPanel(
             } // 悬浮层结束
 
             if (showTokenUsage) {
-                val usage = contextUsages[currentSessionId]
+                val usage = currentSessionId?.let { contextUsages[it] }
                 val modelBudget = activeModelMetadata?.let {
                     com.nox.feature.settings.domain.model.ModelContextPolicy.effectiveInputBudget(it)
                 } ?: 0

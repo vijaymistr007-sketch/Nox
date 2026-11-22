@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,6 +41,7 @@ import java.util.Locale
  * 累计用量取 llm_call_records 按 sessionId 聚合的 [stats]。两者口径不同，分开成组展示，
  * 避免把「当前上下文」和「本会话累计消耗」混成一个数字。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TokenUsageSheet(
     contextUsed: Int,

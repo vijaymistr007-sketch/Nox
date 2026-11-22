@@ -145,7 +145,7 @@ class ProviderKeyRotator @Inject constructor(
             lastSelected[providerId] = next.value
             FileLogger.i(
                 TAG,
-                "Key 切换 provider=$providerId ${key.masked()} → ${next.masked()} (第 ${nextIndex + 1}/${keys.size} 个)"
+                "Key 切换 provider=$providerId ${key.masked()} → ${next.value.masked()} (第 ${nextIndex + 1}/${keys.size} 个)"
             )
             return KeySwitchResult(newKey = next.value, newIndex = nextIndex + 1, total = keys.size)
         }

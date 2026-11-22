@@ -63,6 +63,7 @@ import compose.icons.feathericons.GitBranch
 import compose.icons.feathericons.Globe
 import compose.icons.feathericons.Menu
 import compose.icons.feathericons.Edit3
+import compose.icons.feathericons.Box
 import compose.icons.feathericons.Terminal
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -78,6 +79,8 @@ internal fun ChatHeader(
     onNavigateToTerminal: () -> Unit,
     onNavigateToGit: () -> Unit,
     onNavigateToBrowser: () -> Unit = {},
+    /** 顶栏三点菜单里的 MCP 服务器入口；null 时不显示。 */
+    onOpenMcp: (() -> Unit)? = null,
     /** 聊天顶栏菜单里的插件入口（chat.header.menu 槽位）。 */
     pluginEntries: List<com.nox.feature.plugin.domain.PluginUiEntry> = emptyList(),
     pluginLanguageTag: String = "",
@@ -200,6 +203,7 @@ internal fun ChatHeader(
                     gitActive = gitActive,
                     onNavigateToTerminal = onNavigateToTerminal,
                     onNavigateToGit = onNavigateToGit,
+                    onOpenMcp = onOpenMcp,
                     pluginEntries = pluginEntries,
                     pluginLanguageTag = pluginLanguageTag,
                     onPluginEntry = onPluginEntry
@@ -254,6 +258,7 @@ private fun OverlayMenuButton(
     gitActive: Boolean,
     onNavigateToTerminal: () -> Unit,
     onNavigateToGit: () -> Unit,
+    onOpenMcp: (() -> Unit)? = null,
     pluginEntries: List<com.nox.feature.plugin.domain.PluginUiEntry> = emptyList(),
     pluginLanguageTag: String = "",
     onPluginEntry: (com.nox.feature.plugin.domain.PluginUiEntry) -> Unit = {}
@@ -303,6 +308,19 @@ private fun OverlayMenuButton(
                             active = terminalActive,
                             onClick = { expanded = false; onNavigateToTerminal() }
                         )
+                        if (onOpenMcp != null) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 46.dp, end = 14.dp),
+                                thickness = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            )
+                            HeaderMenuRow(
+                                icon = FeatherIcons.Box,
+                                label = stringResource(R.string.settings_mcp),
+                                active = false,
+                                onClick = { expanded = false; onOpenMcp() }
+                            )
+                        }
                         pluginEntries.forEach { entry ->
                             HorizontalDivider(
                                 modifier = Modifier.padding(start = 46.dp, end = 14.dp),

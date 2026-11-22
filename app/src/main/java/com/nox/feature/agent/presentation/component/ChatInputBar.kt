@@ -218,8 +218,6 @@ internal fun ChatInputBar(
     onModelSheetDismiss: (() -> Unit)? = null,
     /** 长按模型图标时打开 AI 供应商设置页。 */
     onOpenProviders: () -> Unit = {},
-    /** 点击输入区的 MCP 图标，直接打开 MCP 服务器设置页。 */
-    onOpenMcp: () -> Unit = {},
     /** 点击「+」右侧的用量图标，弹出 Token 用量面板。 */
     onOpenTokenUsage: () -> Unit = {},
     /** 主页模型弹层的连通性测试：null（无设置页 ViewModel 的宿主）时弹层不显示测试按钮。 */
@@ -632,18 +630,6 @@ internal fun ChatInputBar(
                                 },
                                 modifier = Modifier.size(36.dp),
                                 iconSize = 20.dp
-                            )
-                        }
-
-                        IconButton(
-                            onClick = onOpenMcp,
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                FeatherIcons.Box,
-                                contentDescription = stringResource(R.string.settings_mcp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
                             )
                         }
 

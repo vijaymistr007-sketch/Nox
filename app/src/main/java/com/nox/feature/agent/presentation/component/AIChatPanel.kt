@@ -1661,6 +1661,7 @@ fun AIChatPanel(
                 onNavigateToTerminal = onNavigateToTerminal,
                 onNavigateToGit = onNavigateToGit,
                 onNavigateToBrowser = onNavigateToBrowser,
+                onOpenMcp = onNavigateToMcp,
                 pluginEntries = pluginEntries,
                 pluginLanguageTag = pluginLanguageTag,
                 onPluginEntry = onPluginEntry,
@@ -2015,7 +2016,6 @@ fun AIChatPanel(
                 onSelectModelInOnboarding = onSelectModelInOnboarding,
                 onModelSheetDismiss = onDismissModelSheetInOnboarding,
                 onOpenProviders = onNavigateToProviders,
-                onOpenMcp = onNavigateToMcp,
                 onOpenTokenUsage = {
                     currentSessionId?.let(viewModel::refreshSessionCallStats)
                     showTokenUsage = true

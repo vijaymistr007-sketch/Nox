@@ -7,26 +7,28 @@ import com.nox.feature.settings.domain.model.ProviderKey
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** 一次 Key 切换的结果，供调用方改写凭据并提示「已切换到第 N 个 Key」。 */
+/** 一次 Key 切换的结果：新 Key、它在配置里的序号（1 起）、总数。 */
 data class KeySwitchResult(
     val newKey: String,
-    /** 1 起的新 Key 序号。 */
     val newIndex: Int,
     val total: Int
 )
 
 /**
- * 多 Key 轮换器：决定某个 provider 在某条会话上该用哪个 API Key，并在 Key 不可用时切到下一个。
+ * 多 Key 调度：顺序轮换 / 加权轮询 + 失败冷却 + 会话粘性。
  *
- * 状态全部是运行时内存态、不落库：进程重启后回到第一个 Key、冷却记录清空——多 Key 的意义是
- * 遇到鉴权/额度/限流问题时能立刻绕开，没有必须跨进程保持的语义。
+ * 顺序策略（[KeyRotationStrategy.SEQUENTIAL]）的语义是**游标推进**：
+ * 当前 Key 失败后游标 +1 用下一个；走到最后一个再失败就绕回第一个并清空全部冷却，
+ * 开始新一轮。游标与冷却都持久化在 [KeyRotationStateStore]，App 重启后接着上次的位置，
+ * 不会退回第一个 Key。
  *
- * **会话粘性**是这里的核心约束：服务端 prompt 缓存按 API Key 隔离，同一会话逐请求换 Key 会让
- * 每轮都落到没有缓存的 Key 上，缓存命中率归零、成本和首字延迟一起恶化。因此只在会话首次取
- * Key、或当前 Key 被判定不可用时才换，其余情况一直粘住同一个 Key。
+ * 轮询策略（[KeyRotationStrategy.ROUND_ROBIN]）用平滑加权轮询分配新会话的起始 Key，
+ * 同一会话内仍粘住同一个 Key 以保住服务端 prompt 缓存。
  */
 @Singleton
-class ProviderKeyRotator @Inject constructor() {
+class ProviderKeyRotator @Inject constructor(
+    private val stateStore: KeyRotationState
+) {
 
     /** 由最近一次 [activeKey] 记录的 provider Key 配置，供失败上报时读取候选与冷却时长。 */
     private data class KeySetup(
@@ -38,9 +40,6 @@ class ProviderKeyRotator @Inject constructor() {
     private val lock = Any()
 
     private val setups = mutableMapOf<String, KeySetup>()
-
-    /** providerId + Key → 冷却截止时间戳（毫秒）。 */
-    private val cooldownUntil = mutableMapOf<String, Long>()
 
     /** providerId → Key 值 → 平滑加权轮询的当前权重（运行时内存态）。 */
     private val weightedState = mutableMapOf<String, MutableMap<String, Long>>()
@@ -58,7 +57,7 @@ class ProviderKeyRotator @Inject constructor() {
     }
 
     /**
-     * 取 [config] 在 [sessionId] 上当前该用的 Key；没有任何可用 Key、或所有 Key 都在冷却时返回 null。
+     * 取 [config] 在 [sessionId] 上当前该用的 Key；没有任何可用 Key 时返回 null。
      * 同时把该 provider 的 Key 配置快照下来，供后续 [reportFailure] 使用。
      */
     fun activeKey(config: AIProviderConfig, sessionId: String?): String? {
@@ -72,7 +71,7 @@ class ProviderKeyRotator @Inject constructor() {
             )
 
             val bindKey = sessionId?.let { sessionBinding(config.id, it) }
-            val bound = bindKey?.let { sessionKeys[bindKey] }
+            val bound = bindKey?.let { sessionKeys[it] }
             if (bound != null && keys.any { it.value == bound } && !isCoolingDown(config.id, bound)) return bound
 
             val chosen = pick(config.id, keys, config.keyRotationStrategy, exclude = emptySet()) ?: return null
@@ -92,16 +91,20 @@ class ProviderKeyRotator @Inject constructor() {
         synchronized(lock) {
             val last = lastSelected[config.id]
             if (last != null && keys.any { it.value == last } && !isCoolingDown(config.id, last)) return last
-            return keys.firstOrNull { !isCoolingDown(config.id, it.value) }?.value ?: keys.first().value
+            val cursor = stateStore.cursor(config.id).coerceIn(0, keys.lastIndex)
+            val ordered = keys.drop(cursor) + keys.take(cursor)
+            return ordered.firstOrNull { !isCoolingDown(config.id, it.value) }?.value ?: keys.first().value
         }
     }
 
     /**
-     * 上报一次可归因于 [key] 的失败：**立即**切到下一个可用 Key、把 [key] 打入冷却并重绑会话，
-     * 返回切换结果；没有可切换的候选（候选已试完、或全部在冷却）时返回 null——此时**不冷却** [key]，
-     * 避免把最后一个可用 Key 也锁死、让用户在一段时间内完全无法发起请求。
+     * 上报一次可归因于 [key] 的失败：游标推进到下一个 Key、把 [key] 打入冷却并重绑会话。
      *
-     * [triedKeys] 为本次请求已试过的 Key（含 [key] 自身），用于避免同一次请求内重复试同一个 Key。
+     * 走到最后一个 Key 再失败时绕回第一个并清空全部冷却——这是「一轮用完了，重新开始」的语义，
+     * 否则最后一个 Key 会一直卡在那里，前面的 Key 冷却结束后也轮不到。
+     *
+     * [triedKeys] 为本次请求已试过的 Key（含 [key] 自身）。整轮都试过时返回 null 让本次请求失败，
+     * 但状态已重置，下一次请求从第一个 Key 重新开始。
      */
     fun reportFailure(
         providerId: String,
@@ -111,24 +114,48 @@ class ProviderKeyRotator @Inject constructor() {
     ): KeySwitchResult? {
         synchronized(lock) {
             val setup = setups[providerId] ?: return null
-            if (setup.keys.none { it.value == key }) return null
+            val keys = setup.keys
+            if (keys.none { it.value == key }) return null
+            if (keys.size <= 1) return null
 
-            // 先确认有可切换的候选，没有就别冷却——把最后一个可用 Key 冷却只会让用户在一段时间内完全不可用
-            val next = pick(providerId, setup.keys, setup.strategy, exclude = triedKeys + key) ?: return null
-            if (setup.cooldownMillis > 0) {
-                cooldownUntil[stateKey(providerId, key)] = System.currentTimeMillis() + setup.cooldownMillis
+            // 本轮全部试过：不再切换，重置状态让下次从第一个开始。
+            if (triedKeys.size >= keys.size) {
+                stateStore.clearCooldowns(providerId)
+                stateStore.setCursor(providerId, 0)
+                FileLogger.i(TAG, "Key 轮换：本轮已全部试过，重置游标 provider=$providerId")
+                return null
             }
-            sessionId?.let { sessionKeys[sessionBinding(providerId, it)] = next }
-            lastSelected[providerId] = next
-            val index = setup.keys.indexOfFirst { it.value == next } + 1
-            FileLogger.i(TAG, "Key 切换 provider=$providerId ${key.masked()} → ${next.masked()} (第 $index/${setup.keys.size} 个)")
-            return KeySwitchResult(newKey = next, newIndex = index, total = setup.keys.size)
+
+            val currentIndex = keys.indexOfFirst { it.value == key }.coerceAtLeast(0)
+            val nextIndex = (currentIndex + 1) % keys.size
+
+            if (setup.cooldownMillis > 0) {
+                stateStore.setCooldown(providerId, key, System.currentTimeMillis() + setup.cooldownMillis)
+            }
+
+            // 绕回起点：一圈轮完，清空冷却重新开始。
+            if (nextIndex == 0) {
+                stateStore.clearCooldowns(providerId)
+                FileLogger.i(TAG, "Key 轮换：已到最后一个，绕回第一个并清空冷却 provider=$providerId")
+            }
+
+            val next = keys[nextIndex]
+            stateStore.setCursor(providerId, nextIndex)
+            sessionId?.let { sessionKeys[sessionBinding(providerId, it)] = next.value }
+            lastSelected[providerId] = next.value
+            FileLogger.i(
+                TAG,
+                "Key 切换 provider=$providerId ${key.masked()} → ${next.masked()} (第 ${nextIndex + 1}/${keys.size} 个)"
+            )
+            return KeySwitchResult(newKey = next.value, newIndex = nextIndex + 1, total = keys.size)
         }
     }
 
     /**
-     * 按策略挑一个可选 Key：排除 [exclude]（本次已试过）与处于冷却中的 Key，权重 ≤ 0 的也不参与；
-     * 没有可选时返回 null。不做「全冷却就退回最早到期者再试一遍」的回退——那等于拿已知不可用的 Key 硬打。
+     * 按策略挑一个可选 Key：排除 [exclude]（本次已试过）与处于冷却中的 Key，权重 ≤ 0 的也不参与。
+     *
+     * 顺序策略从持久化游标位置开始按原顺序找第一个可用的；全部在冷却时清空冷却再从头找，
+     * 对应「一轮用完，重新开始」。
      */
     private fun pick(
         providerId: String,
@@ -139,10 +166,24 @@ class ProviderKeyRotator @Inject constructor() {
         val participants = keys.filter {
             it.weight > 0 && it.value !in exclude && !isCoolingDown(providerId, it.value)
         }
-        if (participants.isEmpty()) return null
         return when (strategy) {
-            KeyRotationStrategy.SEQUENTIAL -> participants.first().value
-            KeyRotationStrategy.ROUND_ROBIN -> weightedRoundRobin(providerId, participants)
+            KeyRotationStrategy.SEQUENTIAL -> {
+                val cursor = stateStore.cursor(providerId).coerceIn(0, keys.lastIndex)
+                val ordered = keys.drop(cursor) + keys.take(cursor)
+                val found = ordered.firstOrNull {
+                    it.weight > 0 && it.value !in exclude && !isCoolingDown(providerId, it.value)
+                }
+                if (found != null) {
+                    found.value
+                } else {
+                    // 全部冷却：清空冷却，从游标位置重新开始。
+                    stateStore.clearCooldowns(providerId)
+                    ordered.firstOrNull { it.weight > 0 && it.value !in exclude }?.value
+                }
+            }
+
+            KeyRotationStrategy.ROUND_ROBIN ->
+                if (participants.isEmpty()) null else weightedRoundRobin(providerId, participants)
         }
     }
 
@@ -169,15 +210,9 @@ class ProviderKeyRotator @Inject constructor() {
     }
 
     private fun isCoolingDown(providerId: String, key: String): Boolean {
-        val until = cooldownUntil[stateKey(providerId, key)] ?: return false
-        if (System.currentTimeMillis() >= until) {
-            cooldownUntil.remove(stateKey(providerId, key))
-            return false
-        }
-        return true
+        val until = stateStore.cooldownUntil(providerId, key)
+        return until > 0L && System.currentTimeMillis() < until
     }
-
-    private fun stateKey(providerId: String, key: String) = "$providerId\u0000$key"
 
     private fun sessionBinding(providerId: String, sessionId: String) = "$providerId\u0000$sessionId"
 

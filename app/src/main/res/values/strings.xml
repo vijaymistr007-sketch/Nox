@@ -2358,6 +2358,7 @@
     <string name="token_usage_cached">缓存命中</string>
     <string name="token_usage_uncached">未缓存输入</string>
     <string name="token_usage_output">输出</string>
+    <string name="token_usage_cache_read">缓存读取</string>
     <string name="token_usage_reasoning">其中推理 %1$s</string>
     <string name="token_usage_session">会话统计</string>
     <string name="token_usage_rounds_steps">%1$d 轮 %2$d 步</string>
@@ -2390,6 +2391,8 @@
     <string name="knowledge_pin">置顶</string>
     <string name="knowledge_unpin">取消置顶</string>
     <string name="knowledge_relayout">重新布局</string>
+    <string name="knowledge_clear_all">清空知识库</string>
+    <string name="knowledge_clear_all_confirm">将删除全部记忆条目，不可恢复。确定吗？</string>
     <string name="knowledge_zoom_reset">复位视图</string>
     <string name="knowledge_node_count">%1$d 条记忆</string>
 </resources>

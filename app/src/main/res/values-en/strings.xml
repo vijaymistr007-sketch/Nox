@@ -2160,6 +2160,7 @@
     <string name="token_usage_cached">Cache hit</string>
     <string name="token_usage_uncached">Uncached input</string>
     <string name="token_usage_output">Output</string>
+    <string name="token_usage_cache_read">Cache read</string>
     <string name="token_usage_reasoning">%1$s reasoning</string>
     <string name="token_usage_session">Session</string>
     <string name="token_usage_rounds_steps">%1$d turns · %2$d steps</string>
@@ -2192,6 +2193,8 @@
     <string name="knowledge_pin">Pin</string>
     <string name="knowledge_unpin">Unpin</string>
     <string name="knowledge_relayout">Re-layout</string>
+    <string name="knowledge_clear_all">Clear all</string>
+    <string name="knowledge_clear_all_confirm">This deletes every memory entry and cannot be undone. Continue?</string>
     <string name="knowledge_zoom_reset">Reset view</string>
     <string name="knowledge_node_count">%1$d memories</string>
 </resources>

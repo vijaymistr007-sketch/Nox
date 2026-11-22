@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -100,11 +102,21 @@ internal fun KnowledgeLibraryScreen(
     var editorTarget by remember { mutableStateOf<KnowledgeEntry?>(null) }
     var showNewEditor by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<KnowledgeEntry?>(null) }
+    var showClearConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(message) {
         message?.let {
             Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
             viewModel.consumeMessage()
+        }
+    }
+
+    // 兜底：库为空但当前会话有内容时，进页自动补抽一次（每会话只试一次）。
+    var autoExtracted by remember(currentSessionId) { mutableStateOf(false) }
+    LaunchedEffect(entries, currentSessionId) {
+        if (!autoExtracted && entries.isEmpty() && !currentSessionId.isNullOrBlank()) {
+            autoExtracted = true
+            viewModel.extractFromSession(currentSessionId) {}
         }
     }
 
@@ -161,12 +173,45 @@ internal fun KnowledgeLibraryScreen(
                 shape = RoundedCornerShape(Radius.sm)
             )
             Spacer(Modifier.width(Spacing.sm))
-            IconButton(onClick = { layoutSeed++ }) {
-                Icon(
-                    FeatherIcons.Settings,
-                    contentDescription = stringResource(R.string.knowledge_relayout),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Box {
+                var menuOpen by remember { mutableStateOf(false) }
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(
+                        FeatherIcons.Settings,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.knowledge_relayout)) },
+                        onClick = {
+                            menuOpen = false
+                            layoutSeed++
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.knowledge_extract)) },
+                        enabled = !busy && !currentSessionId.isNullOrBlank(),
+                        onClick = {
+                            menuOpen = false
+                            currentSessionId?.let { viewModel.extractFromSession(it) {} }
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(R.string.knowledge_clear_all),
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        },
+                        enabled = entries.isNotEmpty(),
+                        onClick = {
+                            menuOpen = false
+                            showClearConfirm = true
+                        }
+                    )
+                }
             }
         }
 
@@ -311,6 +356,27 @@ internal fun KnowledgeLibraryScreen(
                         showNewEditor = false
                         editorTarget = null
                     }
+                }
+            }
+        )
+    }
+
+    if (showClearConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirm = false },
+            title = { Text(stringResource(R.string.knowledge_clear_all)) },
+            text = { Text(stringResource(R.string.knowledge_clear_all_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showClearConfirm = false
+                    viewModel.deleteAll()
+                }) {
+                    Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirm = false }) {
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )

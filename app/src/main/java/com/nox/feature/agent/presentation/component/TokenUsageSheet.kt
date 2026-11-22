@@ -135,13 +135,19 @@ internal fun TokenUsageSheet(
 
             if (hasRecords) {
                 UsageSection {
+                    // 缓存命中用百分比表达（命中量 / 总输入），绝对值单独一行「缓存读取」，
+                    // 两个数字回答的是不同问题：比例看健康度，绝对值看省了多少 token。
                     UsageRow(
                         label = stringResource(R.string.token_usage_cached),
-                        value = formatTokens(stats.cachedInputTokens)
+                        value = formatPercent(stats.cachedInputTokens, stats.inputTokens)
                     )
                     UsageRow(
                         label = stringResource(R.string.token_usage_uncached),
                         value = formatTokens((stats.inputTokens - stats.cachedInputTokens).coerceAtLeast(0))
+                    )
+                    UsageRow(
+                        label = stringResource(R.string.token_usage_cache_read),
+                        value = formatTokens(stats.cachedInputTokens)
                     )
                     UsageRow(
                         label = stringResource(R.string.token_usage_output),
@@ -247,6 +253,9 @@ private fun contextProgressColor(progress: Float): Color = when {
     progress >= 0.5f -> Color(0xFFF59E0B)
     else -> MaterialTheme.colorScheme.primary
 }
+
+private fun formatPercent(part: Long, total: Long): String =
+    if (total <= 0) "—" else String.format(Locale.US, "%.1f%%", part * 100.0 / total)
 
 private fun formatTokens(value: Long): String = when {
     value >= 1_000_000 -> String.format(Locale.US, "%.2fM", value / 1_000_000.0)

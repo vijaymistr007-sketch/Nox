@@ -1,5 +1,6 @@
 package com.nox.feature.agent.domain.knowledge
 
+import com.nox.core.util.FileLogger
 import com.nox.feature.agent.data.local.dao.KnowledgeEntryDao
 import com.nox.feature.agent.data.local.entity.KnowledgeEntryEntity
 import com.nox.feature.agent.domain.model.AgentMessage
@@ -114,6 +115,7 @@ class KnowledgeRepository @Inject constructor(
         messages: List<AgentMessage>
     ): Int {
         val candidates = KnowledgeExtractor.extract(messages)
+        FileLogger.i("KnowledgeRepository", "extract: messages=${messages.size} candidates=${candidates.size} root=$projectRoot")
         if (candidates.isEmpty()) return 0
 
         val existing = dao.candidates(projectRoot, CANDIDATE_LIMIT)

@@ -77,6 +77,13 @@ class KnowledgeViewModel @Inject constructor(
         }
     }
 
+    fun deleteAll() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { repository.deleteAll() }
+            _message.value = "已清空知识库"
+        }
+    }
+
     fun setPinned(id: Long, pinned: Boolean) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { repository.setPinned(id, pinned) }
@@ -131,6 +138,8 @@ class KnowledgeViewModel @Inject constructor(
                             }
                         }
                     )
+                }.onFailure {
+                    com.nox.core.util.FileLogger.e("KnowledgeViewModel", "extractFromSession 失败", it)
                 }.getOrDefault(0)
             }
             _busy.value = false

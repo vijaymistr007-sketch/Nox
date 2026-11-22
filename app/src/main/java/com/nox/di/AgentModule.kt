@@ -94,6 +94,7 @@ import com.nox.feature.agent.domain.notification.DefaultAgentEventInjector
 import com.nox.feature.agent.domain.session.MessagePersistenceUseCase
 import com.nox.feature.agent.domain.session.SessionUseCase
 import com.nox.feature.agent.domain.tool.mcp.ManageMcpTool
+import com.nox.feature.agent.domain.tool.knowledge.KnowledgeTool
 import com.nox.feature.agent.domain.tool.memory.MemoryTool
 import com.nox.feature.agent.domain.tool.mode.PlanApprovalManager
 import com.nox.feature.agent.domain.tool.goal.GoalStatusTool
@@ -398,6 +399,7 @@ object AgentModule {
         goalStatusTool: GoalStatusTool,
         todoTool: TodoTool,
         memoryTool: MemoryTool,
+        knowledgeTool: KnowledgeTool,
         taskTool: TaskTool,
         messageParentTool: MessageParentTool,
         browserTool: BrowserTool,
@@ -425,6 +427,7 @@ object AgentModule {
             register("goalStatus", goalStatusTool)
             register("todo", todoTool)
             register("memory", memoryTool)
+            register("knowledge", knowledgeTool)
             register("task", taskTool)
             register("messageParent", messageParentTool)
             register("browser", browserTool)

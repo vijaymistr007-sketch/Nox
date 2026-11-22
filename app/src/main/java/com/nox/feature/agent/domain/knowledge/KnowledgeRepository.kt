@@ -47,8 +47,8 @@ class KnowledgeRepository @Inject constructor(
         /** 召回块总字数上限，防止把上下文吃满。 */
         private const val RECALL_BLOCK_MAX_CHARS = 1200
 
-        /** 单条召回最低分，低于它视为不相关。 */
-        private const val RECALL_MIN_SCORE = 1.0
+        /** 单条召回最低分：命中标题（2.0）或两个正文词（2.0）即入选。 */
+        private const val RECALL_MIN_SCORE = 2.0
     }
 
     fun observeAll(): Flow<List<KnowledgeEntry>> = dao.observeAll().mapToDomain()
@@ -60,6 +60,10 @@ class KnowledgeRepository @Inject constructor(
         dao.search(query, projectRoot).mapToDomain()
 
     suspend fun count(): Int = dao.count()
+
+    /** 最近条目（供工具 list 与页面排序用），全局 + 当前工作区。 */
+    suspend fun listForProject(projectRoot: String?, limit: Int): List<KnowledgeEntry> =
+        dao.candidates(projectRoot, limit).map { it.toDomain() }
 
     suspend fun delete(id: Long) = dao.deleteById(id)
 
@@ -183,11 +187,14 @@ class KnowledgeRepository @Inject constructor(
                     else -> 0.0
                 }
             }
-            if (score <= 0.0) return@mapNotNull null
-            // 长条目天然命中更多词，用词数开方做长度惩罚，避免长文霸榜。
-            val normalized = score / kotlin.math.sqrt((contentTokens.size + 1).toDouble())
-            if (normalized < RECALL_MIN_SCORE) null else entity to normalized
-        }.sortedByDescending { it.second }
+            if (score < RECALL_MIN_SCORE) return@mapNotNull null
+            entity to score
+        }
+            // 同分时短条目优先：长文命中同样多词时信息密度更低。
+            .sortedWith(
+                compareByDescending<Pair<KnowledgeEntryEntity, Double>> { it.second }
+                    .thenBy { it.first.content.length }
+            )
             .take(limit)
 
         if (scored.isEmpty()) return emptyList()
@@ -205,8 +212,8 @@ class KnowledgeRepository @Inject constructor(
         val hits = recall(query, projectRoot)
         if (hits.isEmpty()) return null
         val builder = StringBuilder()
-        builder.append("【记忆知识库·自动召回】以下是本工作区历史会话中沉淀的相关结论，仅供参考；")
-        builder.append("与当前要求冲突时以当前要求为准。\n")
+        builder.append("【记忆知识库·自动召回】系统根据你本次提问从历史会话中检索到 ${hits.size} 条相关结论，")
+        builder.append("供参考；与当前要求冲突时以当前要求为准。需要更多细节可用 knowledge 工具 search。\n")
         for (hit in hits) {
             val line = "- ${hit.title}：${hit.content.replace("\n", " ").take(200)}\n"
             if (builder.length + line.length > RECALL_BLOCK_MAX_CHARS) break

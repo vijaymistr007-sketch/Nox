@@ -33,6 +33,10 @@ class ProviderInstanceFactory @Inject constructor(
     private val aiProviderRepository: AIProviderRepository
 ) {
 
+    private companion object {
+        const val TAG = "ProviderFactory"
+    }
+
     suspend fun create(config: AIProviderConfig, scopeId: String?): AIProvider {
         val provider: AIProvider = when (config.type) {
             ProviderType.ANTHROPIC -> AnthropicAdapter(anthropicApi).also {

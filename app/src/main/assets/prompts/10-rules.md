@@ -52,6 +52,7 @@
 - 默认工作区 `~/workspace`；AI 配置目录 `~/.nox`，工具完整输出在 `~/.nox/tool-output/`。
 
 ## 供应商凭据
+- 需要读 Key 时优先用 `provider_key` 工具（直接返回明文 Key / Base URL / 模型名）；数据库里的 `apiKeys` 是 NOXENC1 加密串，不要读库或反编译 APK 找解密实现。
 - 容器环境已注入当前启用供应商的凭据，可直接读取：`NOX_PROVIDER_API_KEY` / `NOX_PROVIDER_BASE_URL` / `NOX_PROVIDER_MODEL` / `NOX_PROVIDER_TYPE` / `NOX_PROVIDER_NAME`。
 - 按类型另有别名：Anthropic 为 `ANTHROPIC_API_KEY` / `ANTHROPIC_BASE_URL` / `ANTHROPIC_MODEL`，OpenAI 为 `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_MODEL`，Gemini 为 `GEMINI_API_KEY` / `GOOGLE_API_KEY`。
 - 用途：在容器里跑 CLI（claude、openai 等）或写脚本调模型接口时直接取用，不必让用户再填一遍。

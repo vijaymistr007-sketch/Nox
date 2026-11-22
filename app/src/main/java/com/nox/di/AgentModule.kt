@@ -432,6 +432,7 @@ object AgentModule {
         todoTool: TodoTool,
         memoryTool: MemoryTool,
         knowledgeTool: KnowledgeTool,
+        providerKeyTool: com.nox.feature.agent.domain.tool.provider.ProviderKeyTool,
         taskTool: TaskTool,
         messageParentTool: MessageParentTool,
         browserTool: BrowserTool,
@@ -460,6 +461,7 @@ object AgentModule {
             register("todo", todoTool)
             register("memory", memoryTool)
             register("knowledge", knowledgeTool)
+            register("provider_key", providerKeyTool)
             register("task", taskTool)
             register("messageParent", messageParentTool)
             register("browser", browserTool)

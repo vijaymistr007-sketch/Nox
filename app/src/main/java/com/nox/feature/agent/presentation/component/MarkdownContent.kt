@@ -118,12 +118,8 @@ internal class MarkdownRenderCache(
     }
 }
 
-internal fun formatTokenCount(tokens: Long): String = when {
-    tokens >= 1_000_000_000L -> "%.1fB".format(tokens / 1_000_000_000.0)
-    tokens >= 1_000_000L -> "%.1fM".format(tokens / 1_000_000.0)
-    tokens >= 1_000L -> "%.1fk".format(tokens / 1_000.0)
-    else -> tokens.toString()
-}
+// Token 数字统一用纯数字（带千分位），不再缩写为 k/M/B——统计栏与面板需要精确值。
+internal fun formatTokenCount(tokens: Long): String = "%,d".format(tokens)
 
 @Composable
 internal fun MarkdownContent(

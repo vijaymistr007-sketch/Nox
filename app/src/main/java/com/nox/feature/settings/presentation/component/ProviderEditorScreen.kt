@@ -151,6 +151,7 @@ import compose.icons.feathericons.ChevronDown
 import compose.icons.feathericons.ChevronRight
 import compose.icons.feathericons.ChevronUp
 import android.widget.Toast
+import compose.icons.feathericons.Clipboard
 import compose.icons.feathericons.Copy
 import compose.icons.feathericons.Terminal
 import compose.icons.feathericons.Cpu
@@ -2169,6 +2170,7 @@ private fun ProviderKeysPage(
     val rowIds = remember { mutableStateListOf<Int>().apply { keys.indices.forEach { add(it) } } }
     var nextRowId by remember { mutableIntStateOf(keys.size) }
     var expandedIds by remember { mutableStateOf(emptySet<Int>()) }
+    var showBulkPaste by remember { mutableStateOf(false) }
     val hapticFeedback = LocalHapticFeedback.current
 
     fun addKey() {
@@ -2177,6 +2179,20 @@ private fun ProviderKeysPage(
         rowIds.add(rowId)
         expandedIds = expandedIds + rowId
         nextRowId = rowId + 1
+    }
+
+    /** 批量粘贴：按换行/逗号/空格/分号切分，去重后逐个追加。 */
+    fun addKeysBulk(raw: String) {
+        val values = raw.split('\n', ',', ' ', '\t', ';')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        values.forEach { value ->
+            val rowId = nextRowId
+            keys.add(ProviderKey(value))
+            rowIds.add(rowId)
+            nextRowId = rowId + 1
+        }
     }
 
     val lazyListState = rememberLazyListState()
@@ -2206,6 +2222,9 @@ private fun ProviderKeysPage(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showBulkPaste = true }) {
+                        Icon(FeatherIcons.Clipboard, contentDescription = "批量粘贴 Key")
+                    }
                     IconButton(onClick = { addKey() }) {
                         Icon(FeatherIcons.Plus, contentDescription = stringResource(R.string.provider_multi_key_add))
                     }
@@ -2213,6 +2232,39 @@ private fun ProviderKeysPage(
             )
         }
     ) { padding ->
+        if (showBulkPaste) {
+            var bulkText by remember { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = { showBulkPaste = false },
+                title = { Text("批量粘贴 Key") },
+                text = {
+                    Column {
+                        Text(
+                            text = "每行一个，也支持逗号/空格/分号分隔；重复的会自动去重。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedTextField(
+                            value = bulkText,
+                            onValueChange = { bulkText = it },
+                            minLines = 6,
+                            maxLines = 12,
+                            placeholder = { Text("sk-...\nsk-...\nsk-...") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        addKeysBulk(bulkText)
+                        showBulkPaste = false
+                    }) { Text("添加") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showBulkPaste = false }) { Text("取消") }
+                }
+            )
+        }
         LazyColumn(
             state = lazyListState,
             modifier = Modifier

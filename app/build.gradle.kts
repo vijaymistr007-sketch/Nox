@@ -36,29 +36,31 @@ val gitDescribeOutput = providers.exec {
 // 导致正式版 v1.10 的 versionName 实际是 1.0.7，应用内更新判定失效。
 val githubRefName = providers.environmentVariable("GITHUB_REF_NAME").orElse("")
 
-fun gitVersionName(): String = try {
+fun gitVersionName(): String {
     val refName = githubRefName.get().trim()
     if (refName.startsWith("v")) return refName.substring(1)
-    val raw = gitDescribeOutput.get().trim()
-    if (raw.startsWith("v")) {
-        val version = raw.substring(1) // 去掉开头的 'v'
-        // 如 "1.7.0"、"1.7.0-rc1" 或 "1.7.0-2-g04bc2fa"
-        // 将 git describe 格式 "1.7.0-2-g04bc2fa" 转为规范语义化版本 "1.7.0-dev.2+g04bc2fa"
-        val devRegex = Regex("""^(\d+\.\d+\.\d+(?:-[a-zA-Z0-9]+)?)-(\d+)-g([0-9a-f]+)(.*)$""")
-        val match = devRegex.matchEntire(version)
-        if (match != null) {
-            val (base, count, hash, dirty) = match.destructured
-            "$base-dev.$count+$hash$dirty"
+    return try {
+        val raw = gitDescribeOutput.get().trim()
+        if (raw.startsWith("v")) {
+            val version = raw.substring(1) // 去掉开头的 'v'
+            // 如 "1.7.0"、"1.7.0-rc1" 或 "1.7.0-2-g04bc2fa"
+            // 将 git describe 格式 "1.7.0-2-g04bc2fa" 转为规范语义化版本 "1.7.0-dev.2+g04bc2fa"
+            val devRegex = Regex("""^(\d+\.\d+\.\d+(?:-[a-zA-Z0-9]+)?)-(\d+)-g([0-9a-f]+)(.*)$""")
+            val match = devRegex.matchEntire(version)
+            if (match != null) {
+                val (base, count, hash, dirty) = match.destructured
+                "$base-dev.$count+$hash$dirty"
+            } else {
+                version
+            }
+        } else if (raw.isNotEmpty()) {
+            "1.7.0-dev+$raw"
         } else {
-            version
+            "1.7.0-dev"
         }
-    } else if (raw.isNotEmpty()) {
-        "1.7.0-dev+$raw"
-    } else {
+    } catch (e: Exception) {
         "1.7.0-dev"
     }
-} catch (e: Exception) {
-    "1.7.0-dev"
 }
 
 // versionCode 从 git 提交数自动生成：随每次提交单调递增，无需手动维护，

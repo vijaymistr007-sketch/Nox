@@ -72,13 +72,18 @@ class ProviderKeyTool @Inject constructor(
             if (key.isBlank()) {
                 return ToolResult.Error("「${provider.name}」没有可用的 Key", "NO_API_KEY")
             }
+            val configuredKeys = provider.apiKeys.count { it.value.isNotBlank() }
             val payload = buildJsonObject {
                 put("name", provider.name)
                 put("type", provider.type.name)
                 put("baseUrl", provider.effectiveBaseUrl(key))
                 put("model", provider.effectiveModel)
                 put("apiKey", key)
-                put("keyCount", provider.effectiveApiKeys.size)
+                // 实际配置的 Key 数量（多 Key 列表里的非空项），与「当前生效」分开报，
+                // 否则多 Key 开关没开时会被误读成只有 1 个。
+                put("keyCount", configuredKeys)
+                put("multiKeyEnabled", provider.multiKeyEnabled)
+                put("effectiveKeyCount", provider.effectiveApiKeys.size)
             }
             ToolResult.Success(payload)
         } catch (e: Exception) {

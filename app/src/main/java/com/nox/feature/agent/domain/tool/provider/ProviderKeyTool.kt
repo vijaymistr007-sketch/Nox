@@ -11,6 +11,7 @@ import com.nox.feature.agent.domain.tool.ToolResult
 import com.nox.feature.settings.domain.repository.AIProviderRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -57,16 +58,35 @@ class ProviderKeyTool @Inject constructor(
             val providers = aiProviderRepository.getAllProviders().first()
             val target = args["provider"]?.jsonPrimitive?.contentOrNull?.trim()
                 ?.takeIf { it.isNotBlank() }
-            val provider = if (target == null) {
-                providers.firstOrNull { it.isEnabled && it.hasUsableApiKey }
-            } else {
-                providers.firstOrNull {
-                    it.id == target || it.name.equals(target, ignoreCase = true)
+
+            // 不传 provider 时列出全部启用且有 Key 的供应商，而不是只报第一个——
+            // 用户配了多个供应商时，只返回第一个会被误读成「只有一个」。
+            if (target == null) {
+                val enabled = providers.filter { it.isEnabled && it.hasUsableApiKey }
+                if (enabled.isEmpty()) {
+                    return ToolResult.Error("没有启用且填了 Key 的供应商", "PROVIDER_NOT_FOUND")
                 }
-            } ?: return ToolResult.Error(
-                if (target == null) "没有启用且填了 Key 的供应商" else "找不到供应商：$target",
-                "PROVIDER_NOT_FOUND"
-            )
+                val list = buildJsonArray {
+                    enabled.forEach { p ->
+                        add(buildJsonObject {
+                            put("name", p.name)
+                            put("type", p.type.name)
+                            put("baseUrl", p.effectiveBaseUrl(p.firstUsableApiKey))
+                            put("model", p.effectiveModel)
+                            put("keyCount", p.apiKeys.count { it.value.isNotBlank() })
+                            put("multiKeyEnabled", p.multiKeyEnabled)
+                        })
+                    }
+                }
+                return ToolResult.Success(buildJsonObject {
+                    put("count", enabled.size)
+                    put("providers", list)
+                })
+            }
+
+            val provider = providers.firstOrNull {
+                it.id == target || it.name.equals(target, ignoreCase = true)
+            } ?: return ToolResult.Error("找不到供应商：$target", "PROVIDER_NOT_FOUND")
 
             val key = provider.firstUsableApiKey
             if (key.isBlank()) {

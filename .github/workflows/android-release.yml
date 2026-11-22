@@ -131,8 +131,10 @@ jobs:
 
       # 一次性构建全部 flavor 的 release APK（universal/armsolo/x86solo）
       # --stacktrace：构建失败时输出完整调用栈，便于在 CI 定位 OOM/内存类根因。
-      - name: Build all flavor Release APKs
-        run: ./gradlew assembleRelease --stacktrace
+      # 只构 universal：三 flavor 并行 R8 在 16GB runner 上会 OOM（run 45029822051 跑了 60 分钟后失败）。
+      # 应用内更新只需要一个通用包，arm64/x86 单独包留给需要的人手动构。
+      - name: Build universal Release APK
+        run: ./gradlew :app:assembleUniversalRelease --stacktrace
 
       # 给三个 APK 重命名为「包名-架构-版本」格式，架构用真实 ABI 名便于用户识别：
       #   nox-arm64-v1.0.0-rc1.apk      (armsolo)
@@ -243,8 +245,6 @@ jobs:
           # 不要写成 nox-*-<abi>.apk——那会把 abi 误放末段，与 nox-<abi>-<ver> 永远匹配不上（rc3 翻车原因）。
           files: |
             dist/nox-universal-*.apk
-            dist/nox-arm64-*.apk
-            dist/nox-x86_64-*.apk
             # R8 映射与 APK 同版本发布，反混淆崩溃报告的凭据（gzip 压缩，体积小）
             dist/nox-universal-*mapping.txt.gz
         env:

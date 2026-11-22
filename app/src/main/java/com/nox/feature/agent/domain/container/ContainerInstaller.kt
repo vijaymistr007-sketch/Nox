@@ -128,8 +128,10 @@ class ContainerInstaller @Inject constructor(
         }
 
         /**
-         * 从 assets 提取内置子代理定义（如 Explore）到 ~/.nox/agents/。
-         * 若文件已存在则不覆盖，以保留用户的修改与删除后的重建选择。
+         * 从 assets 提取内置子代理定义到 ~/.nox/agents/。
+         *
+         * 每次都覆盖：内置定义随 APK 走，升级后应当用新包里的那套（旧版只写不覆盖，
+         * 会让设备上一直留着上一版的 Explore，换内置子代理时永远不生效）。
          */
         fun extractAgents(context: Context) {
             val destDir = File(File(context.filesDir, "nox"), "agents")
@@ -138,10 +140,8 @@ class ContainerInstaller @Inject constructor(
                 val entries = context.assets.list("agents") ?: return@runCatching
                 for (entry in entries) {
                     val destFile = File(destDir, entry)
-                    if (!destFile.exists()) {
-                        context.assets.open("agents/$entry").use { input ->
-                            destFile.outputStream().use { output -> input.copyTo(output) }
-                        }
+                    context.assets.open("agents/$entry").use { input ->
+                        destFile.outputStream().use { output -> input.copyTo(output) }
                     }
                 }
             }.onFailure {

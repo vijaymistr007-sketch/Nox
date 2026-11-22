@@ -12,6 +12,12 @@ import com.nox.feature.agent.data.local.dao.ChatSessionDao
 import com.nox.feature.agent.data.local.dao.CheckpointDao
 import com.nox.feature.agent.data.local.dao.KnowledgeEntryDao
 import com.nox.feature.agent.data.local.dao.LlmCallRecordDao
+import com.nox.feature.agent.data.local.dao.MemoryCandidateDao
+import com.nox.feature.agent.data.local.dao.MemoryDao
+import com.nox.feature.agent.data.local.dao.MemoryLinkDao
+import com.nox.feature.agent.data.local.dao.MemorySettingsDao
+import com.nox.feature.agent.data.local.dao.MemorySpaceDao
+import com.nox.feature.agent.data.local.dao.MemoryTagDao
 import com.nox.feature.agent.data.local.dao.TodoItemDao
 import com.nox.feature.backup.data.local.dao.BackupTargetDao
 import com.nox.feature.settings.data.local.dao.AIProviderDao
@@ -171,6 +177,32 @@ object AgentModule {
     fun provideKnowledgeEntryDao(database: AgentDatabase): KnowledgeEntryDao {
         return database.knowledgeEntryDao()
     }
+
+    @Provides
+    @Singleton
+    fun provideMemorySpaceDao(database: AgentDatabase): MemorySpaceDao = database.memorySpaceDao()
+
+    @Provides
+    @Singleton
+    fun provideMemoryDao(database: AgentDatabase): MemoryDao = database.memoryDao()
+
+    @Provides
+    @Singleton
+    fun provideMemoryTagDao(database: AgentDatabase): MemoryTagDao = database.memoryTagDao()
+
+    @Provides
+    @Singleton
+    fun provideMemoryLinkDao(database: AgentDatabase): MemoryLinkDao = database.memoryLinkDao()
+
+    @Provides
+    @Singleton
+    fun provideMemoryCandidateDao(database: AgentDatabase): MemoryCandidateDao =
+        database.memoryCandidateDao()
+
+    @Provides
+    @Singleton
+    fun provideMemorySettingsDao(database: AgentDatabase): MemorySettingsDao =
+        database.memorySettingsDao()
 
     @Provides
     @Singleton

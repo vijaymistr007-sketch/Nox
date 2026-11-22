@@ -32,7 +32,13 @@ val gitDescribeOutput = providers.exec {
     isIgnoreExitValue = true
 }.standardOutput.asText
 
+// CI 打 tag 构建时优先用 tag 名：孤儿提交/多 tag 仓库上 git describe 可能选到旧 tag（v1.0.7），
+// 导致正式版 v1.10 的 versionName 实际是 1.0.7，应用内更新判定失效。
+val githubRefName = providers.environmentVariable("GITHUB_REF_NAME").orElse("")
+
 fun gitVersionName(): String = try {
+    val refName = githubRefName.get().trim()
+    if (refName.startsWith("v")) return refName.substring(1)
     val raw = gitDescribeOutput.get().trim()
     if (raw.startsWith("v")) {
         val version = raw.substring(1) // 去掉开头的 'v'
@@ -69,6 +75,25 @@ fun gitCommitCount(): Int = try {
     gitCommitCountOutput.get().trim().toIntOrNull() ?: 1
 } catch (e: Exception) {
     1
+}
+
+/**
+ * versionCode：tag 构建按语义化版本算（1.10 -> 1_010_000，1.10.1 -> 1_010_001），
+ * 非 tag 构建回退到 commit count。
+ *
+ * 不能用 commit count 当正式版 versionCode：nox-build 是孤儿提交，count 只有个位数，
+ * 发多少次版都是 8，应用内更新会一直报「安装包版本不高于当前版本」。
+ */
+fun gitVersionCode(): Int {
+    val name = githubRefName.get().trim()
+    if (name.startsWith("v")) {
+        val parts = name.substring(1).split(".", "-")
+        val major = parts.getOrNull(0)?.toIntOrNull()
+        val minor = parts.getOrNull(1)?.toIntOrNull() ?: 0
+        val patch = parts.getOrNull(2)?.toIntOrNull() ?: 0
+        if (major != null) return major * 1_000_000 + minor * 1_000 + patch
+    }
+    return gitCommitCount()
 }
 
 // AI 内置文档（~/.nox/docs）的源在仓库根的 docs-site/docs：同一份 Markdown 既构建 VitePress
@@ -112,8 +137,8 @@ android {
         //      保活需换 specialUse。
         // 代价：不能上 Google Play。
         targetSdk = 28
-        versionCode = 8
-        versionName = "1.0.7"
+        versionCode = gitVersionCode()
+        versionName = gitVersionName()
 
         // 插件上传暂存区令牌：由 local.properties 的 PLUGIN_INBOX_TOKEN 提供。
         // 不写进源码，避免明文凭据随仓库分发；本机没有配置时留空，上传会提示未配置。

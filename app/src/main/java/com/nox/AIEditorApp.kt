@@ -191,6 +191,10 @@ class AIEditorApp : Application(), Configuration.Provider {
     @Inject
     lateinit var secretEncryptionMigrator: com.nox.feature.settings.data.SecretEncryptionMigrator
 
+    /** 记忆自动保存调度器：启动即开始每分钟 tick，按空间间隔批量抽取候选。 */
+    @Inject
+    lateinit var memoryAutoSaveScheduler: com.nox.feature.agent.domain.memorygraph.MemoryAutoSaveScheduler
+
     /** git 凭据仓库：启动即把旧版明文凭据文件迁移为编码格式。 */
     @Inject
     lateinit var fileCredentialRepository: com.nox.feature.credentials.data.repository.FileCredentialRepository
@@ -309,6 +313,8 @@ class AIEditorApp : Application(), Configuration.Provider {
         // 插件运行时装配：注册插件工具，再派发 app.started 拉起常驻插件。
         // 少了这一步，声明 runtime 的插件进程永远不会自己起来——
         // 「随 App 启动」的开关看着是开的，实际没有任何东西触发它。
+        // 记忆图谱：启动轮询器。对话结束只投候选，真正抽取由它按间隔批量做。
+        memoryAutoSaveScheduler.start()
         appScope.launch {
             pluginToolManager.start(appScope)
             // 等安装记录从磁盘读完再派发，否则 dispatched 时快照里还没有任何插件。

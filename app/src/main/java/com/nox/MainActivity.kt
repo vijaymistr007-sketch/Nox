@@ -994,12 +994,10 @@ fun AppNavigation(
                 }
             }
             composable("knowledge") {
-                val knowledgeViewModel: com.nox.feature.agent.presentation.KnowledgeViewModel = hiltViewModel()
-                val activeSessionId by agentViewModel.currentSessionId.collectAsStateWithLifecycle()
+                val memoryViewModel: com.nox.feature.agent.presentation.MemoryGraphViewModel = hiltViewModel()
                 CompactTypography(0.9f) {
-                    com.nox.feature.agent.presentation.component.KnowledgeLibraryScreen(
-                        viewModel = knowledgeViewModel,
-                        currentSessionId = activeSessionId,
+                    com.nox.feature.agent.presentation.component.MemoryLibraryScreen(
+                        viewModel = memoryViewModel,
                         onNavigateBack = { navController.popBackStack() }
                     )
                 }

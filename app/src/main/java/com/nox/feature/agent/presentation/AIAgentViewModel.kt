@@ -185,6 +185,7 @@ class AIAgentViewModel @Inject constructor(
     private val fileChangeHub: FileChangeHub,
     private val phoneTaskTracker: com.nox.feature.device.PhoneTaskTracker,
     private val phoneControlManager: com.nox.feature.device.PhoneControlManager,
+    private val memoryGraphRepository: com.nox.feature.agent.domain.memorygraph.MemoryGraphRepository,
     @param:ApplicationContext private val context: Context
 ) : ViewModel(), SlashCommandContext {
 
@@ -2292,24 +2293,23 @@ class AIAgentViewModel @Inject constructor(
                         if (!inForeground && agentSoundSettings.isEnabled()) {
                             showAgentCompletedNotification(modelRequest)
                         }
-                        // 知识库：本轮结束后异步抽取，不阻塞 UI；子代理会话不单独沉淀，避免重复。
+                        // 记忆图谱：本轮结束只投候选，抽取交给 MemoryAutoSaveScheduler 批量做。
+                        // 子代理会话不单独沉淀，避免重复。
                         if (!isSub) {
-                            // 只扫最近 40 条：历史轮次已经沉淀过，全量重扫是 O(n) 的无用功。
-                            val snapshot = messagesState.value.messages.takeLast(40)
-                            val projectRoot = sessionUseCase.getSessionById(sessionId)?.workspacePath
+                            val snapshot = messagesState.value.messages.takeLast(2)
                             viewModelScope.launch(Dispatchers.IO) {
                                 runCatching {
-                                    knowledgeRepository.extractAndStore(
-                                        sessionId = sessionId,
-                                        projectRoot = projectRoot?.takeIf { it.isNotBlank() },
-                                        messages = snapshot.mapNotNull { ui ->
-                                            when (ui.role) {
-                                                MessageRole.USER -> AgentMessage.UserMessage(id = ui.id, content = ui.content)
-                                                MessageRole.ASSISTANT -> AgentMessage.AssistantMessage(id = ui.id, content = ui.content)
-                                                else -> null
-                                            }
+                                    memoryGraphRepository.ensureDefaultSpace()
+                                    snapshot.forEach { ui ->
+                                        if (ui.role == MessageRole.USER || ui.role == MessageRole.ASSISTANT) {
+                                            memoryGraphRepository.enqueueCandidate(
+                                                spaceId = com.nox.feature.agent.data.local.entity.MemorySpaceEntity.DEFAULT_SPACE_ID,
+                                                chatId = sessionId,
+                                                messageId = ui.id,
+                                                content = ui.content
+                                            )
                                         }
-                                    )
+                                    }
                                 }
                             }
                         }

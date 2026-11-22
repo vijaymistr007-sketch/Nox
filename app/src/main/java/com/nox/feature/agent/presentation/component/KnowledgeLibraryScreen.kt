@@ -22,19 +22,24 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,14 +65,19 @@ import com.nox.core.theme.Radius
 import com.nox.core.theme.Spacing
 import com.nox.feature.agent.domain.knowledge.KnowledgeEntry
 import com.nox.feature.agent.presentation.KnowledgeViewModel
+import com.nox.feature.agent.presentation.ProjectFilter
 import compose.icons.FeatherIcons
+import compose.icons.feathericons.Check
+import compose.icons.feathericons.ChevronDown
 import compose.icons.feathericons.Download
+import compose.icons.feathericons.Folder
 import compose.icons.feathericons.Link2
 import compose.icons.feathericons.Maximize2
 import compose.icons.feathericons.Menu
 import compose.icons.feathericons.Plus
 import compose.icons.feathericons.Search
 import compose.icons.feathericons.Settings
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -92,6 +102,10 @@ internal fun KnowledgeLibraryScreen(
 ) {
     val entries by viewModel.entries.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
+    val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val projects by viewModel.projects.collectAsStateWithLifecycle()
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -120,6 +134,46 @@ internal fun KnowledgeLibraryScreen(
         }
     }
 
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet {
+                Text(
+                    text = stringResource(R.string.knowledge_projects),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(Spacing.lg)
+                )
+                ProjectFilterRow(
+                    label = stringResource(R.string.knowledge_filter_all),
+                    selected = filter is ProjectFilter.All,
+                    onClick = {
+                        viewModel.setFilter(ProjectFilter.All)
+                        scope.launch { drawerState.close() }
+                    }
+                )
+                ProjectFilterRow(
+                    label = stringResource(R.string.knowledge_filter_global),
+                    selected = filter is ProjectFilter.Global,
+                    onClick = {
+                        viewModel.setFilter(ProjectFilter.Global)
+                        scope.launch { drawerState.close() }
+                    }
+                )
+                projects.forEach { path ->
+                    ProjectFilterRow(
+                        label = path.trimEnd('/').substringAfterLast('/').ifBlank { path },
+                        subtitle = path,
+                        selected = (filter as? ProjectFilter.Project)?.path == path,
+                        onClick = {
+                            viewModel.setFilter(ProjectFilter.Project(path))
+                            scope.launch { drawerState.close() }
+                        }
+                    )
+                }
+            }
+        }
+    ) {
     Column(modifier = Modifier.fillMaxSize()) {
         // 顶部标题栏：与参考稿一致的实色蓝底
         Row(
@@ -157,13 +211,15 @@ internal fun KnowledgeLibraryScreen(
                 .padding(horizontal = Spacing.md, vertical = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                FeatherIcons.Search,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(Modifier.width(Spacing.sm))
+            IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                Icon(
+                    FeatherIcons.Folder,
+                    contentDescription = stringResource(R.string.knowledge_projects),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(Modifier.width(Spacing.xs))
             OutlinedTextField(
                 value = query,
                 onValueChange = viewModel::setQuery,
@@ -331,10 +387,13 @@ internal fun KnowledgeLibraryScreen(
             }
         }
     }
+    }
 
     if (showNewEditor || editorTarget != null) {
         KnowledgeEditorDialog(
             entry = editorTarget,
+            projects = projects,
+            initialProject = (filter as? ProjectFilter.Project)?.path,
             onDismiss = {
                 showNewEditor = false
                 editorTarget = null
@@ -345,8 +404,8 @@ internal fun KnowledgeLibraryScreen(
                     deleteTarget = target
                 }
             },
-            onSave = { title, content, tags ->
-                viewModel.save(editorTarget?.id, title, content, tags) { ok ->
+            onSave = { title, content, tags, projectRoot ->
+                viewModel.save(editorTarget?.id, title, content, tags, projectRoot) { ok ->
                     Toast.makeText(
                         context,
                         context.getString(if (ok) R.string.knowledge_saved else R.string.knowledge_save_failed),
@@ -445,6 +504,52 @@ private fun KnowledgeNode(
             lineHeight = 10.sp,
             modifier = Modifier.padding(top = 1.dp)
         )
+    }
+}
+
+/** 侧边栏里的项目区筛选项。 */
+@Composable
+private fun ProjectFilterRow(
+    label: String,
+    subtitle: String? = null,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .background(
+                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                else Color.Transparent
+            )
+            .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (selected) {
+            Icon(
+                FeatherIcons.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp)
+            )
+        }
     }
 }
 
@@ -567,13 +672,17 @@ private fun computeLinks(entries: List<KnowledgeEntry>): List<Pair<Long, Long>> 
 @Composable
 private fun KnowledgeEditorDialog(
     entry: KnowledgeEntry?,
+    projects: List<String>,
+    initialProject: String?,
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null,
-    onSave: (title: String, content: String, tags: String) -> Unit
+    onSave: (title: String, content: String, tags: String, projectRoot: String?) -> Unit
 ) {
     var title by remember(entry) { mutableStateOf(entry?.title.orEmpty()) }
     var content by remember(entry) { mutableStateOf(entry?.content.orEmpty()) }
     var tags by remember(entry) { mutableStateOf(entry?.tags?.joinToString(",").orEmpty()) }
+    var project by remember(entry) { mutableStateOf(entry?.projectRoot ?: initialProject) }
+    var projectMenuOpen by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -608,10 +717,51 @@ private fun KnowledgeEditorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                Box {
+                    OutlinedTextField(
+                        value = project?.let { it.trimEnd('/').substringAfterLast('/') }
+                            ?: stringResource(R.string.knowledge_project_global),
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(stringResource(R.string.knowledge_bind_project)) },
+                        trailingIcon = {
+                            Icon(
+                                FeatherIcons.ChevronDown,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { projectMenuOpen = true }
+                    )
+                    DropdownMenu(
+                        expanded = projectMenuOpen,
+                        onDismissRequest = { projectMenuOpen = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.knowledge_project_global)) },
+                            onClick = {
+                                project = null
+                                projectMenuOpen = false
+                            }
+                        )
+                        projects.forEach { path ->
+                            DropdownMenuItem(
+                                text = { Text(path) },
+                                onClick = {
+                                    project = path
+                                    projectMenuOpen = false
+                                }
+                            )
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(title, content, tags) }) {
+            TextButton(onClick = { onSave(title, content, tags, project) }) {
                 Text(stringResource(R.string.common_save))
             }
         },

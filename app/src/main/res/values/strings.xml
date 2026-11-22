@@ -2392,6 +2392,11 @@
     <string name="knowledge_unpin">取消置顶</string>
     <string name="knowledge_relayout">重新布局</string>
     <string name="knowledge_clear_all">清空知识库</string>
+    <string name="knowledge_projects">项目区</string>
+    <string name="knowledge_filter_all">全部记忆</string>
+    <string name="knowledge_filter_global">仅全局</string>
+    <string name="knowledge_bind_project">归属项目区</string>
+    <string name="knowledge_project_global">全局（不绑定项目）</string>
     <string name="knowledge_clear_all_confirm">将删除全部记忆条目，不可恢复。确定吗？</string>
     <string name="knowledge_zoom_reset">复位视图</string>
     <string name="knowledge_node_count">%1$d 条记忆</string>

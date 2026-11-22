@@ -22,10 +22,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
+/** 记忆库的查看范围：全部 / 仅全局 / 某个项目区。 */
+sealed interface ProjectFilter {
+    data object All : ProjectFilter
+    data object Global : ProjectFilter
+    data class Project(val path: String) : ProjectFilter
+}
+
 /**
  * 记忆知识库页：浏览、搜索、编辑、删除、置顶，以及手动触发一次当前会话抽取。
  *
  * 列表走 Flow 直连 Room，增删改后无需手动刷新；抽取是显式动作，结果用 [message] 回显。
+ * 侧边栏按项目区过滤，避免多个工作区的记忆混在一起。
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -42,17 +50,29 @@ class KnowledgeViewModel @Inject constructor(
     private val _projectRoot = MutableStateFlow<String?>(null)
     val projectRoot: StateFlow<String?> = _projectRoot.asStateFlow()
 
+    private val _filter = MutableStateFlow<ProjectFilter>(ProjectFilter.All)
+    val filter: StateFlow<ProjectFilter> = _filter.asStateFlow()
+
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
+    /** 所有出现过的项目区，供侧边栏列出。 */
+    val projects: StateFlow<List<String>> = repository.observeProjectRoots()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val entries: StateFlow<List<KnowledgeEntry>> =
-        combine(_query, _projectRoot) { query, root -> query to root }
-            .flatMapLatest { (query, root) ->
-                if (query.isBlank()) repository.observeForProject(root)
-                else repository.search(query, root)
+        combine(_query, _projectRoot, _filter) { query, root, filter -> Triple(query, root, filter) }
+            .flatMapLatest { (query, root, filter) ->
+                when {
+                    // 搜索时跨全部范围找，避免「明明有却搜不到」。
+                    query.isNotBlank() -> repository.search(query, root)
+                    filter is ProjectFilter.Global -> repository.observeGlobal()
+                    filter is ProjectFilter.Project -> repository.observeByProject(filter.path)
+                    else -> repository.observeForProject(root)
+                }
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -65,6 +85,10 @@ class KnowledgeViewModel @Inject constructor(
 
     fun setQuery(value: String) {
         _query.value = value
+    }
+
+    fun setFilter(value: ProjectFilter) {
+        _filter.value = value
     }
 
     fun consumeMessage() {
@@ -90,16 +114,26 @@ class KnowledgeViewModel @Inject constructor(
         }
     }
 
+    /**
+     * 保存条目。[projectRoot] 显式传入：编辑时允许改归属项目区，
+     * 不传则落到当前查看范围对应的项目。
+     */
     fun save(
         id: Long?,
         title: String,
         content: String,
         tags: String,
+        projectRoot: String? = null,
         onResult: (Boolean) -> Unit
     ) {
         if (content.isBlank()) {
             onResult(false)
             return
+        }
+        val targetRoot = projectRoot ?: when (val f = _filter.value) {
+            is ProjectFilter.Project -> f.path
+            is ProjectFilter.Global -> null
+            ProjectFilter.All -> _projectRoot.value
         }
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) {
@@ -108,7 +142,7 @@ class KnowledgeViewModel @Inject constructor(
                     title = title,
                     content = content,
                     tags = tags,
-                    projectRoot = _projectRoot.value
+                    projectRoot = targetRoot
                 )
             }
             onResult(ok)

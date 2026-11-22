@@ -54,6 +54,16 @@ class KnowledgeRepository @Inject constructor(
 
     fun observeAll(): Flow<List<KnowledgeEntry>> = dao.observeAll().mapToDomain()
 
+    /** 所有出现过的项目区（去重）。 */
+    fun observeProjectRoots(): Flow<List<String>> = dao.observeProjectRoots()
+
+    /** 只看全局条目（未绑定项目区）。 */
+    fun observeGlobal(): Flow<List<KnowledgeEntry>> = dao.observeGlobal().mapToDomain()
+
+    /** 只看指定项目区的条目。 */
+    fun observeByProject(projectRoot: String): Flow<List<KnowledgeEntry>> =
+        dao.observeByProject(projectRoot).mapToDomain()
+
     fun observeForProject(projectRoot: String?): Flow<List<KnowledgeEntry>> =
         dao.observeForProject(projectRoot).mapToDomain()
 

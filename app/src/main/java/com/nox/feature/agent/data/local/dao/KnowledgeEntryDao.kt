@@ -51,6 +51,18 @@ interface KnowledgeEntryDao {
     )
     suspend fun candidates(projectRoot: String?, limit: Int): List<KnowledgeEntryEntity>
 
+    /** 所有出现过的项目区（去重），供侧边栏列出。 */
+    @Query("SELECT DISTINCT projectRoot FROM knowledge_entries WHERE projectRoot IS NOT NULL AND projectRoot != '' ORDER BY projectRoot")
+    fun observeProjectRoots(): Flow<List<String>>
+
+    /** 只看全局条目（未绑定项目区）。 */
+    @Query("SELECT * FROM knowledge_entries WHERE projectRoot IS NULL OR projectRoot = '' ORDER BY pinned DESC, updatedAt DESC")
+    fun observeGlobal(): Flow<List<KnowledgeEntryEntity>>
+
+    /** 只看指定项目区的条目。 */
+    @Query("SELECT * FROM knowledge_entries WHERE projectRoot = :projectRoot ORDER BY pinned DESC, updatedAt DESC")
+    fun observeByProject(projectRoot: String): Flow<List<KnowledgeEntryEntity>>
+
     @Query("SELECT * FROM knowledge_entries WHERE contentHash = :hash LIMIT 1")
     suspend fun findByHash(hash: String): KnowledgeEntryEntity?
 

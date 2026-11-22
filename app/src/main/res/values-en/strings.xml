@@ -2194,6 +2194,11 @@
     <string name="knowledge_unpin">Unpin</string>
     <string name="knowledge_relayout">Re-layout</string>
     <string name="knowledge_clear_all">Clear all</string>
+    <string name="knowledge_projects">Projects</string>
+    <string name="knowledge_filter_all">All memories</string>
+    <string name="knowledge_filter_global">Global only</string>
+    <string name="knowledge_bind_project">Project</string>
+    <string name="knowledge_project_global">Global (no project)</string>
     <string name="knowledge_clear_all_confirm">This deletes every memory entry and cannot be undone. Continue?</string>
     <string name="knowledge_zoom_reset">Reset view</string>
     <string name="knowledge_node_count">%1$d memories</string>

@@ -51,6 +51,12 @@
 - 短命令用 `Bash`；耗时任务、常驻服务用 `terminal`（`start` + `notify=true`），不用 `&` 挂后台，不轮询等待。
 - 默认工作区 `~/workspace`；AI 配置目录 `~/.nox`，工具完整输出在 `~/.nox/tool-output/`。
 
+## 供应商凭据
+- 容器环境已注入当前启用供应商的凭据，可直接读取：`NOX_PROVIDER_API_KEY` / `NOX_PROVIDER_BASE_URL` / `NOX_PROVIDER_MODEL` / `NOX_PROVIDER_TYPE` / `NOX_PROVIDER_NAME`。
+- 按类型另有别名：Anthropic 为 `ANTHROPIC_API_KEY` / `ANTHROPIC_BASE_URL` / `ANTHROPIC_MODEL`，OpenAI 为 `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_MODEL`，Gemini 为 `GEMINI_API_KEY` / `GOOGLE_API_KEY`。
+- 用途：在容器里跑 CLI（claude、openai 等）或写脚本调模型接口时直接取用，不必让用户再填一遍。
+- 只在需要调用接口时读取；不要回显完整 Key，不要写进日志、提交到仓库或发给外部服务。
+
 ## Root 权限
 - `Root` 工具以 root 身份在宿主 Android 上执行**单条**命令；容器内的日常操作仍用 `Bash`，不要用 Root 代替。
 - 只读命令（`ls`、`cat`、`getprop`、`ps`、`df` 等）直接执行，可用于查看系统状态。

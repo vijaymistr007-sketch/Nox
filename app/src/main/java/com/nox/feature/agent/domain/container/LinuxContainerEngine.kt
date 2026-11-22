@@ -77,7 +77,8 @@ class LinuxContainerEngine @Inject constructor(
     private val containerInstaller: ContainerInstaller,
     private val containerOsDetector: ContainerOsDetector,
     private val containerSettingsRepository: com.nox.feature.settings.data.repository.ContainerSettingsRepository,
-    private val pathHomeResolver: com.nox.feature.workspace.domain.PathHomeResolver
+    private val pathHomeResolver: com.nox.feature.workspace.domain.PathHomeResolver,
+    private val aiProviderRepository: com.nox.feature.settings.domain.repository.AIProviderRepository
 ) : CommandEngine {
     /** 容器初始化的实时进度，供所有入口（终端页/AI/后台终端/MCP）共享同一份状态。 */
     private val _initProgress = MutableStateFlow<ContainerInitState>(ContainerInitState.Idle)
@@ -102,12 +103,73 @@ class LinuxContainerEngine @Inject constructor(
     @Volatile
     private var currentProfile: ContainerProfile = ContainerProfile.NONE
 
+    /**
+     * 当前供应商的 Key 环境变量快照。
+     *
+     * 容器命令是同步构造 argv/env 的，读不了 Room，故由 [init] 里的 Flow 收集器维护；
+     * 供应商配置一改，下一次启动的容器命令就能拿到新 Key。
+     */
+    @Volatile
+    private var providerEnvCache: Map<String, String> = emptyMap()
+
     init {
         CoroutineScope(Dispatchers.IO).launch {
             containerSettingsRepository.activeProfileIdFlow.collect { id ->
                 currentProfile = resolveProfile(id)
             }
         }
+        // 供应商 Key 注入容器环境：模型在容器里执行命令时能直接读到，不用把 Key 再抄一遍。
+        CoroutineScope(Dispatchers.IO).launch {
+            aiProviderRepository.getAllProviders().collect { providers ->
+                providerEnvCache = buildProviderEnv(providers)
+            }
+        }
+    }
+
+    /**
+     * 把当前启用的供应商配置转成容器环境变量。
+     *
+     * 选第一个启用且填了 Key 的供应商（按 sortOrder 升序），同时给出通用名
+     * `NOX_PROVIDER_*` 与按类型分的 `ANTHROPIC_*` / `OPENAI_*` / `GEMINI_*`，
+     * 让容器里的 CLI（claude、openai 等）和模型自己写的脚本都能直接取用。
+     */
+    private fun buildProviderEnv(
+        providers: List<com.nox.feature.settings.domain.model.AIProviderConfig>
+    ): Map<String, String> {
+        val provider = providers
+            .filter { it.isEnabled && it.hasUsableApiKey }
+            .minByOrNull { if (it.sortOrder < 0) Int.MAX_VALUE else it.sortOrder }
+            ?: return emptyMap()
+        val key = provider.firstUsableApiKey
+        if (key.isBlank()) return emptyMap()
+        val baseUrl = provider.effectiveBaseUrl(key)
+        val model = provider.effectiveModel
+        val env = mutableMapOf(
+            "NOX_PROVIDER_NAME" to provider.name,
+            "NOX_PROVIDER_TYPE" to provider.type.name,
+            "NOX_PROVIDER_API_KEY" to key
+        )
+        if (baseUrl.isNotBlank()) env["NOX_PROVIDER_BASE_URL"] = baseUrl
+        if (model.isNotBlank()) env["NOX_PROVIDER_MODEL"] = model
+        when (provider.type) {
+            com.nox.feature.settings.domain.model.ProviderType.ANTHROPIC -> {
+                env["ANTHROPIC_API_KEY"] = key
+                if (baseUrl.isNotBlank()) env["ANTHROPIC_BASE_URL"] = baseUrl
+                if (model.isNotBlank()) env["ANTHROPIC_MODEL"] = model
+            }
+
+            com.nox.feature.settings.domain.model.ProviderType.OPENAI -> {
+                env["OPENAI_API_KEY"] = key
+                if (baseUrl.isNotBlank()) env["OPENAI_BASE_URL"] = baseUrl
+                if (model.isNotBlank()) env["OPENAI_MODEL"] = model
+            }
+
+            com.nox.feature.settings.domain.model.ProviderType.GEMINI -> {
+                env["GEMINI_API_KEY"] = key
+                env["GOOGLE_API_KEY"] = key
+            }
+        }
+        return env
     }
 
     /**
@@ -829,7 +891,7 @@ class LinuxContainerEngine @Inject constructor(
             "TZ" to containerTimeZone(profile)
             // 全局 HTTP 代理：开启时注入 HTTP_PROXY/HTTPS_PROXY/ALL_PROXY/NO_PROXY，
             // 容器内 curl/git/npm/pip 等一律走代理；关闭或配置不完整时为空 map 不影响直连。
-        ) + com.nox.core.net.AppProxy.proxyEnv(context)
+        ) + providerEnvCache + com.nox.core.net.AppProxy.proxyEnv(context)
     }
 
     /**

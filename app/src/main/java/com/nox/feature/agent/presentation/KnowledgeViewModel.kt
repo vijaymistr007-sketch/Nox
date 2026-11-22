@@ -81,6 +81,18 @@ class KnowledgeViewModel @Inject constructor(
             val path = withContext(Dispatchers.IO) { workspaceRepository.currentPath() }
             _projectRoot.value = path.takeIf { it.isNotBlank() }
         }
+        // 历史重复清理：抽取去重修好之前落库的重复不会自己消失，进程内首次进页跑一次。
+        if (dedupeDone.compareAndSet(false, true)) {
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching { repository.dedupeAll() }
+                    .onFailure { com.nox.core.util.FileLogger.e("KnowledgeViewModel", "dedupeAll 失败", it) }
+            }
+        }
+    }
+
+    private companion object {
+        /** 进程内只清一次：每次进页全表 O(n²) 比较没必要。 */
+        val dedupeDone = java.util.concurrent.atomic.AtomicBoolean(false)
     }
 
     fun setQuery(value: String) {

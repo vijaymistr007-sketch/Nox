@@ -88,6 +88,22 @@ import kotlin.math.sin
 private val NODE_WIDTH = 132.dp
 private val NODE_HEIGHT = 62.dp
 
+/** 缩放范围：太小看不清，太大失去全局视野。 */
+private const val MIN_SCALE = 0.35f
+private const val MAX_SCALE = 2.5f
+
+/**
+ * 限制平移范围：内容坐标下可见窗口是 [offset, offset + 画布/scale]，
+ * 保证它与内容区域 [0, 画布] 始终有交集，否则整张图会被拖出屏幕再也找不回来。
+ */
+private fun clampOffset(offset: Offset, scale: Float, width: Float, height: Float): Offset {
+    if (width <= 0f || height <= 0f) return offset
+    return Offset(
+        offset.x.coerceIn(-width / scale, width),
+        offset.y.coerceIn(-height / scale, height)
+    )
+}
+
 /**
  * 记忆库：把知识条目画成节点关系图。
  *
@@ -111,7 +127,9 @@ internal fun KnowledgeLibraryScreen(
     val context = LocalContext.current
 
     var scale by remember { mutableStateOf(1f) }
-    var pan by remember { mutableStateOf(Offset.Zero) }
+    // 内容坐标偏移：屏幕位置 = (内容坐标 - offset) * scale。
+    // 用内容坐标而不是屏幕像素，缩放时锚点才能固定，平移也不会随缩放变速。
+    var offset by remember { mutableStateOf(Offset.Zero) }
     var layoutSeed by remember { mutableStateOf(0) }
     var editorTarget by remember { mutableStateOf<KnowledgeEntry?>(null) }
     var showNewEditor by remember { mutableStateOf(false) }
@@ -283,8 +301,8 @@ internal fun KnowledgeLibraryScreen(
             val nodeWpx = with(density) { NODE_WIDTH.toPx() }
             val nodeHpx = with(density) { NODE_HEIGHT.toPx() }
 
-            val positions = remember(entries, canvasW, canvasH, layoutSeed) {
-                computeLayout(entries, canvasW, canvasH)
+            val positions = remember(entries, canvasW, canvasH, layoutSeed, nodeWpx, nodeHpx) {
+                computeLayout(entries, canvasW, canvasH, nodeWpx, nodeHpx)
             }
             val links = remember(entries) { computeLinks(entries) }
 
@@ -302,10 +320,16 @@ internal fun KnowledgeLibraryScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .pointerInput(Unit) {
-                            detectTransformGestures { _, panChange, zoomChange, _ ->
-                                scale = (scale * zoomChange).coerceIn(0.35f, 2.5f)
-                                pan += panChange
+                        .pointerInput(canvasW, canvasH) {
+                            detectTransformGestures { centroid, panChange, zoomChange, _ ->
+                                val oldScale = scale
+                                val newScale = (scale * zoomChange).coerceIn(MIN_SCALE, MAX_SCALE)
+                                // 以双指中心为锚点：缩放前后该点下的内容保持不动。
+                                // 之前以左上角为原点，双指放大时内容会往左上角跑，手感是「越缩越偏」。
+                                val next = offset + centroid / oldScale - centroid / newScale -
+                                    panChange / oldScale
+                                offset = clampOffset(next, newScale, canvasW, canvasH)
+                                scale = newScale
                             }
                         }
                 ) {
@@ -315,8 +339,8 @@ internal fun KnowledgeLibraryScreen(
                             .graphicsLayer {
                                 scaleX = scale
                                 scaleY = scale
-                                translationX = pan.x
-                                translationY = pan.y
+                                translationX = -offset.x * scale
+                                translationY = -offset.y * scale
                                 transformOrigin = TransformOrigin(0f, 0f)
                             }
                     ) {
@@ -363,7 +387,7 @@ internal fun KnowledgeLibraryScreen(
                             description = stringResource(R.string.knowledge_zoom_reset),
                             onClick = {
                                 scale = 1f
-                                pan = Offset.Zero
+                                offset = Offset.Zero
                             }
                         )
                         FabCircle(
@@ -588,13 +612,17 @@ private fun FabCircle(
 private fun computeLayout(
     entries: List<KnowledgeEntry>,
     width: Float,
-    height: Float
+    height: Float,
+    nodeW: Float,
+    nodeH: Float
 ): Map<Long, Offset> {
     if (entries.isEmpty() || width <= 0f || height <= 0f) return emptyMap()
     val n = entries.size
     val cx = width / 2f
     val cy = height / 2f
     val radius = min(width, height) * 0.34f
+    // 间隙按节点宽度取比例，不依赖 density（computeLayout 是纯函数，拿不到 LocalDensity）。
+    val nodeGap = nodeW * 0.08f
     val ids = entries.map { it.id }
     val pos = HashMap<Long, Offset>(n)
     entries.forEachIndexed { i, entry ->
@@ -641,6 +669,33 @@ private fun computeLayout(
             val len = d.getDistance()
             val capped = if (len > 18f) d / len * 18f else d
             pos[id] = p + capped
+        }
+        // 矩形碰撞分离：力导向的平衡距离（约 90px）小于卡片尺寸（132dp），
+        // 光靠斥力会让卡片叠在一起看不清，每轮硬推开一次。
+        repeat(3) {
+            for (i in 0 until n) {
+                for (j in i + 1 until n) {
+                    val a = pos[ids[i]] ?: continue
+                    val b = pos[ids[j]] ?: continue
+                    val dx = a.x - b.x
+                    val dy = a.y - b.y
+                    val overlapX = nodeW + nodeGap - kotlin.math.abs(dx)
+                    val overlapY = nodeH + nodeGap - kotlin.math.abs(dy)
+                    if (overlapX <= 0f || overlapY <= 0f) continue
+                    // 沿重叠较小的轴推开，位移更小、布局更稳。
+                    if (overlapX < overlapY) {
+                        val push = overlapX / 2f + 0.5f
+                        val sx = if (dx >= 0f) 1f else -1f
+                        pos[ids[i]] = a + Offset(sx * push, 0f)
+                        pos[ids[j]] = b - Offset(sx * push, 0f)
+                    } else {
+                        val push = overlapY / 2f + 0.5f
+                        val sy = if (dy >= 0f) 1f else -1f
+                        pos[ids[i]] = a + Offset(0f, sy * push)
+                        pos[ids[j]] = b - Offset(0f, sy * push)
+                    }
+                }
+            }
         }
     }
     return pos

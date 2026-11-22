@@ -42,6 +42,9 @@ class KnowledgeRepository @Inject constructor(
         /** 召回候选池上限：按最近更新取这么多条再打分，避免全表扫描。 */
         private const val CANDIDATE_LIMIT = 300
 
+        /** 去重候选池上限：去重要看到足够多的历史条目，比召回池放宽。 */
+        private const val DEDUPE_CANDIDATE_LIMIT = 1000
+
         /** 召回条数上限。 */
         private const val RECALL_LIMIT = 5
 
@@ -116,8 +119,9 @@ class KnowledgeRepository @Inject constructor(
     /**
      * 从会话消息里抽取条目并落库，返回新增条数。
      *
-     * 相似度合并只在同一 projectRoot 的候选里做：跨工作区的「同一句话」很可能是不同语境，
-     * 合并会丢信息。
+     * 去重候选池取全局而不是当前 projectRoot：同一轮问答会在不同会话、不同工作区下被反复抽到，
+     * 只按 projectRoot 取候选会让跨区重复永远发现不了（记忆库页显示成两条一模一样的卡片）。
+     * 合并时保留原条目的 projectRoot，不把已有条目搬到别的区。
      */
     suspend fun extractAndStore(
         sessionId: String?,
@@ -128,8 +132,11 @@ class KnowledgeRepository @Inject constructor(
         FileLogger.i("KnowledgeRepository", "extract: messages=${messages.size} candidates=${candidates.size} root=$projectRoot")
         if (candidates.isEmpty()) return 0
 
-        val existing = dao.candidates(projectRoot, CANDIDATE_LIMIT)
-        val existingTokens = existing.map { it to KnowledgeText.tokenize(it.title + " " + it.content) }
+        val existing = dao.candidates(null, DEDUPE_CANDIDATE_LIMIT)
+        val indexed = existing
+            .map { it to KnowledgeText.tokenize(it.title + " " + it.content) }
+            .toMutableList()
+        val byTitle = existing.associateByTo(HashMap()) { KnowledgeText.normalize(it.title) }
         val now = System.currentTimeMillis()
         var inserted = 0
 
@@ -137,45 +144,105 @@ class KnowledgeRepository @Inject constructor(
             val hash = KnowledgeText.hash(candidate.content)
             if (dao.findByHash(hash) != null) continue
 
+            val titleKey = KnowledgeText.normalize(candidate.title)
             val tokens = KnowledgeText.tokenize(candidate.title + " " + candidate.content)
-            val similar = existingTokens.firstOrNull { (_, other) ->
+            // 同标题优先：问答条目的标题就是问题，同一个问题换个答案仍是同一事实。
+            // 只靠正文 Jaccard 时，答案措辞一变就掉到阈值以下，于是同一问题反复入库。
+            val similar = byTitle[titleKey]?.let { hit ->
+                hit to indexed.firstOrNull { it.first.id == hit.id }?.second.orEmpty()
+            } ?: indexed.firstOrNull { (_, other) ->
                 KnowledgeText.jaccard(tokens, other) >= SIMILARITY_MERGE
             }
+
             if (similar != null) {
                 // 同一事实换个说法：保留信息量更大的那份，刷新时间戳，不新增条目。
                 val (hit, _) = similar
-                if (candidate.content.length > hit.content.length) {
-                    dao.upsert(
-                        hit.copy(
-                            title = candidate.title,
-                            content = candidate.content,
-                            tags = mergeTags(hit.tags, candidate.tags),
-                            contentHash = hash,
-                            updatedAt = now
-                        )
+                val merged = if (candidate.content.length > hit.content.length) {
+                    hit.copy(
+                        title = candidate.title,
+                        content = candidate.content,
+                        tags = mergeTags(hit.tags, candidate.tags),
+                        contentHash = hash,
+                        updatedAt = now
                     )
                 } else {
-                    dao.upsert(hit.copy(updatedAt = now))
+                    hit.copy(tags = mergeTags(hit.tags, candidate.tags), updatedAt = now)
+                }
+                dao.upsert(merged)
+                // 索引同步刷新：同一批候选里后面的条目要跟合并后的结果比，而不是旧快照。
+                byTitle[titleKey] = merged
+                val at = indexed.indexOfFirst { it.first.id == hit.id }
+                if (at >= 0) {
+                    indexed[at] = merged to KnowledgeText.tokenize(merged.title + " " + merged.content)
                 }
                 continue
             }
 
-            val rowId = dao.insertIgnore(
-                KnowledgeEntryEntity(
-                    title = candidate.title,
-                    content = candidate.content,
-                    tags = candidate.tags,
-                    projectRoot = projectRoot,
-                    sessionId = sessionId,
-                    sourceMessageIds = candidate.sourceMessageId,
-                    contentHash = hash,
-                    createdAt = now,
-                    updatedAt = now
-                )
+            val entity = KnowledgeEntryEntity(
+                title = candidate.title,
+                content = candidate.content,
+                tags = candidate.tags,
+                projectRoot = projectRoot,
+                sessionId = sessionId,
+                sourceMessageIds = candidate.sourceMessageId,
+                contentHash = hash,
+                createdAt = now,
+                updatedAt = now
             )
-            if (rowId > 0) inserted++
+            val rowId = dao.insertIgnore(entity)
+            if (rowId > 0) {
+                inserted++
+                val stored = entity.copy(id = rowId)
+                byTitle[titleKey] = stored
+                indexed += stored to tokens
+            }
         }
         return inserted
+    }
+
+    /**
+     * 合并历史重复条目，返回删除条数。
+     *
+     * 抽取逻辑修好之前落库的重复不会自己消失，进记忆库页时跑一次清掉：
+     * 同标题（归一化后）或正文相似度达阈值的只留一条，保留信息量更大的那份，
+     * 标签取并集、置顶取或，避免合并丢信息。
+     */
+    suspend fun dedupeAll(): Int {
+        val all = dao.allOnce()
+        if (all.size < 2) return 0
+        val kept = mutableListOf<Pair<KnowledgeEntryEntity, Set<String>>>()
+        var removed = 0
+        // 新的优先保留：updatedAt 降序，先到的作为保留项。
+        for (entity in all.sortedByDescending { it.updatedAt }) {
+            val titleKey = KnowledgeText.normalize(entity.title)
+            val tokens = KnowledgeText.tokenize(entity.title + " " + entity.content)
+            val dupIndex = kept.indexOfFirst { (other, otherTokens) ->
+                KnowledgeText.normalize(other.title) == titleKey ||
+                    KnowledgeText.jaccard(tokens, otherTokens) >= SIMILARITY_MERGE
+            }
+            if (dupIndex < 0) {
+                kept += entity to tokens
+                continue
+            }
+            val (other, _) = kept[dupIndex]
+            val winner = if (entity.content.length > other.content.length) {
+                entity.copy(
+                    tags = mergeTags(other.tags, entity.tags),
+                    pinned = other.pinned || entity.pinned
+                )
+            } else {
+                other.copy(
+                    tags = mergeTags(other.tags, entity.tags),
+                    pinned = other.pinned || entity.pinned
+                )
+            }
+            dao.upsert(winner)
+            dao.deleteById(if (winner.id == entity.id) other.id else entity.id)
+            kept[dupIndex] = winner to KnowledgeText.tokenize(winner.title + " " + winner.content)
+            removed++
+        }
+        if (removed > 0) FileLogger.i("KnowledgeRepository", "dedupeAll: 合并删除 $removed 条重复")
+        return removed
     }
 
     /** 按关键词加权打分召回；返回按分数降序的条目。 */

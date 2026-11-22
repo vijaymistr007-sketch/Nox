@@ -20,6 +20,10 @@ interface KnowledgeEntryDao {
     @Query("SELECT * FROM knowledge_entries ORDER BY pinned DESC, updatedAt DESC")
     fun observeAll(): Flow<List<KnowledgeEntryEntity>>
 
+    /** 一次性全量读取，供历史重复清理用（Flow 版本会持续观察，不适合批处理）。 */
+    @Query("SELECT * FROM knowledge_entries ORDER BY updatedAt DESC")
+    suspend fun allOnce(): List<KnowledgeEntryEntity>
+
     /** 工作区过滤：全局条目（projectRoot IS NULL）始终可见。 */
     @Query(
         """

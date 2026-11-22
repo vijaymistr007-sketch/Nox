@@ -11,56 +11,56 @@ data class KnowledgeCandidate(
 )
 
 /**
- * 会话内容 → 知识条目的规则抽取器。
+ * 会话内容 → 知识条目的抽取器。
+ *
+ * 全自动，不依赖模型判断：每一轮「用户提问 + 助手最终回复」都沉淀成一条，
+ * 另外把带长期约定语气的用户消息单独抽成一条偏好条目。
  *
  * 刻意不用 LLM：抽取发生在每轮对话结束后，走模型会额外计费、增加延迟，
- * 且离线/无 key 时整条链路会断。规则版只捞「明确带约定语气」和「明确给结论」的句子，
- * 宁可漏，不可滥——噪音条目会稀释召回质量。
+ * 且离线/无 key 时整条链路会断。质量靠去重与召回排序控制，而不是靠抽取时筛掉。
  */
 internal object KnowledgeExtractor {
 
-    /** 用户表达长期偏好或项目约定的信号词。 */
+    /** 用户表达长期偏好或项目约定的信号词，命中时额外抽一条偏好条目。 */
     private val PREFERENCE_SIGNALS = listOf(
         "记住", "以后", "今后", "总是", "永远", "不要", "别用", "必须", "务必",
         "约定", "规范", "偏好", "习惯", "统一", "禁止", "只能用", "一律", "默认",
-        "改成", "换成", "走", "固定", "统一用", "都按", "按这个", "标准是", "规则是"
+        "改成", "换成", "固定", "统一用", "都按", "按这个", "标准是", "规则是"
     )
-
-    /** 助手给出结论的信号词。 */
-    private val CONCLUSION_SIGNALS = listOf(
-        "根因", "结论", "总结", "已修复", "已解决", "原因是", "方案是", "正确做法",
-        "注意：", "坑：", "踩坑", "关键点", "必须注意", "失败原因", "建议", "推荐",
-        "不要", "避免", "正确姿势", "正确写法", "正确配置"
-    )
-
-    /** 问句不沉淀：提问本身不是知识，答案才是。 */
-    private val QUESTION_MARKERS = listOf("？", "?", "吗", "呢", "怎么", "如何", "为什么", "能不能", "可不可以")
 
     /** 单条正文上限：知识库是索引不是存档，超长内容截断。 */
-    private const val MAX_CONTENT = 600
+    private const val MAX_CONTENT = 800
 
-    private const val MIN_USER_LENGTH = 10
-    private const val MIN_ASSISTANT_LENGTH = 30
+    /** 一轮问答里用户侧、助手侧各自保留的字数。 */
+    private const val MAX_QUESTION = 240
+    private const val MAX_ANSWER = 480
+
+    /** 助手回复短于此长度视为寒暄/中间态，不沉淀。 */
+    private const val MIN_ANSWER = 20
 
     fun extract(messages: List<AgentMessage>): List<KnowledgeCandidate> {
         val out = mutableListOf<KnowledgeCandidate>()
+        var pendingUser: AgentMessage.UserMessage? = null
+
         for (message in messages) {
             when (message) {
                 is AgentMessage.UserMessage -> {
+                    pendingUser = message
+                    // 偏好/约定单独成条：这类内容需要独立召回，混在问答里会被稀释。
                     val text = message.content.trim()
-                    if (text.length < MIN_USER_LENGTH) continue
-                    if (isQuestion(text)) continue
-                    if (PREFERENCE_SIGNALS.none { text.contains(it) }) continue
-                    out += candidate(text, message.id, "偏好,约定")
+                    if (text.length >= 10 && PREFERENCE_SIGNALS.any { text.contains(it) }) {
+                        out += candidate(text, message.id, "偏好,约定")
+                    }
                 }
 
                 is AgentMessage.AssistantMessage -> {
-                    val text = message.content.trim()
-                    if (text.length < MIN_ASSISTANT_LENGTH) continue
-                    // 带 toolCalls 的中间态是过程描述，不是结论；只收最终回复。
+                    // 带 toolCalls 的是过程描述，不是结论；只收最终回复。
                     if (message.toolCalls.isNotEmpty()) continue
-                    if (CONCLUSION_SIGNALS.none { text.contains(it) }) continue
-                    out += candidate(text, message.id, "结论")
+                    val answer = message.content.trim()
+                    if (answer.length < MIN_ANSWER) continue
+                    val user = pendingUser ?: continue
+                    out += turnCandidate(user, message)
+                    pendingUser = null
                 }
 
                 is AgentMessage.ToolResultMessage -> Unit
@@ -69,19 +69,39 @@ internal object KnowledgeExtractor {
         return out
     }
 
-    private fun isQuestion(text: String): Boolean = QUESTION_MARKERS.any { text.contains(it) }
+    /** 一轮问答合成一条：标题取问题，正文是「问 + 答」的压缩版。 */
+    private fun turnCandidate(
+        user: AgentMessage.UserMessage,
+        assistant: AgentMessage.AssistantMessage
+    ): KnowledgeCandidate {
+        val question = user.content.trim().take(MAX_QUESTION)
+        val answer = assistant.content.trim().take(MAX_ANSWER)
+        val content = "问：$question\n答：$answer"
+        return KnowledgeCandidate(
+            title = KnowledgeText.titleOf(question),
+            content = if (content.length <= MAX_CONTENT) content else content.take(MAX_CONTENT) + "…",
+            tags = keywordsOf(question + " " + answer),
+            sourceMessageId = assistant.id
+        )
+    }
 
     private fun candidate(text: String, messageId: String, baseTags: String): KnowledgeCandidate {
         val content = if (text.length <= MAX_CONTENT) text else text.take(MAX_CONTENT) + "…"
-        val keywords = KnowledgeText.tokenize(text)
-            .filter { it.length >= 3 && it.any { c -> c.isLetter() } }
-            .take(6)
-        val tags = (baseTags.split(',') + keywords).distinct().joinToString(",")
         return KnowledgeCandidate(
             title = KnowledgeText.titleOf(text),
             content = content,
-            tags = tags,
+            tags = (baseTags.split(',') + keywordsOf(text).split(','))
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+                .joinToString(","),
             sourceMessageId = messageId
         )
     }
+
+    private fun keywordsOf(text: String): String =
+        KnowledgeText.tokenize(text)
+            .filter { it.length >= 3 && it.any { c -> c.isLetter() } }
+            .take(6)
+            .joinToString(",")
 }

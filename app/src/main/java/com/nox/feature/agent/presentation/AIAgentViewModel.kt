@@ -2294,7 +2294,8 @@ class AIAgentViewModel @Inject constructor(
                         }
                         // 知识库：本轮结束后异步抽取，不阻塞 UI；子代理会话不单独沉淀，避免重复。
                         if (!isSub) {
-                            val snapshot = messagesState.value.messages
+                            // 只扫最近 40 条：历史轮次已经沉淀过，全量重扫是 O(n) 的无用功。
+                            val snapshot = messagesState.value.messages.takeLast(40)
                             val projectRoot = sessionUseCase.getSessionById(sessionId)?.workspacePath
                             viewModelScope.launch(Dispatchers.IO) {
                                 runCatching {

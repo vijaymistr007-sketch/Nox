@@ -2174,8 +2174,8 @@
     <string name="token_usage_open">Token usage</string>
 
     <!-- Knowledge library -->
-    <string name="knowledge_title">Knowledge Library</string>
-    <string name="knowledge_search_hint">Search title, content or tags</string>
+    <string name="knowledge_title">Memory</string>
+    <string name="knowledge_search_hint">Search memories...</string>
     <string name="knowledge_extract">Extract from current session</string>
     <string name="knowledge_new">New entry</string>
     <string name="knowledge_empty">No entries yet — they accumulate as you chat</string>
@@ -2191,4 +2191,7 @@
     <string name="knowledge_save_failed">Save failed</string>
     <string name="knowledge_pin">Pin</string>
     <string name="knowledge_unpin">Unpin</string>
+    <string name="knowledge_relayout">Re-layout</string>
+    <string name="knowledge_zoom_reset">Reset view</string>
+    <string name="knowledge_node_count">%1$d memories</string>
 </resources>

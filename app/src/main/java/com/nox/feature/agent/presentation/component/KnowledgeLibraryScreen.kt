@@ -1,26 +1,27 @@
 package com.nox.feature.agent.presentation.component
 
 import android.widget.Toast
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,11 +37,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nox.R
 import com.nox.core.theme.Radius
@@ -48,20 +59,28 @@ import com.nox.core.theme.Spacing
 import com.nox.feature.agent.domain.knowledge.KnowledgeEntry
 import com.nox.feature.agent.presentation.KnowledgeViewModel
 import compose.icons.FeatherIcons
-import compose.icons.feathericons.ArrowLeft
 import compose.icons.feathericons.Download
-import compose.icons.feathericons.MoreVertical
+import compose.icons.feathericons.Link2
+import compose.icons.feathericons.Maximize2
+import compose.icons.feathericons.Menu
 import compose.icons.feathericons.Plus
 import compose.icons.feathericons.Search
-import compose.icons.feathericons.Star
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import compose.icons.feathericons.Settings
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/** 节点卡片尺寸（dp）：固定尺寸才能让力导向布局的坐标有意义。 */
+private val NODE_WIDTH = 132.dp
+private val NODE_HEIGHT = 62.dp
 
 /**
- * 记忆知识库页：会话里自动沉淀的结论在这里浏览、搜索、编辑。
+ * 记忆库：把知识条目画成节点关系图。
  *
- * 入口在会话侧边栏底部；抽取在每轮对话结束时自动发生，页面上的「提取」按钮是手动补一次。
+ * 布局是简化版力导向——节点间斥力、共享标签的节点间引力、整体向心。
+ * 条目数量在几百以内时 O(n²) 迭代完全够用，不需要引入图布局库。
  */
 @Composable
 internal fun KnowledgeLibraryScreen(
@@ -75,6 +94,9 @@ internal fun KnowledgeLibraryScreen(
     val message by viewModel.message.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
+    var scale by remember { mutableStateOf(1f) }
+    var pan by remember { mutableStateOf(Offset.Zero) }
+    var layoutSeed by remember { mutableStateOf(0) }
     var editorTarget by remember { mutableStateOf<KnowledgeEntry?>(null) }
     var showNewEditor by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<KnowledgeEntry?>(null) }
@@ -87,88 +109,179 @@ internal fun KnowledgeLibraryScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        // 顶部标题栏：与参考稿一致的实色蓝底
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                .background(MaterialTheme.colorScheme.primary)
+                .padding(horizontal = Spacing.sm, vertical = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onNavigateBack) {
-                Icon(FeatherIcons.ArrowLeft, contentDescription = null)
+                Icon(
+                    FeatherIcons.Menu,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary
+                )
             }
             Text(
                 text = stringResource(R.string.knowledge_title),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.weight(1f)
             )
-            IconButton(
-                onClick = { currentSessionId?.let { viewModel.extractFromSession(it) {} } },
-                enabled = !busy && !currentSessionId.isNullOrBlank()
-            ) {
+            Text(
+                text = stringResource(R.string.knowledge_node_count, entries.size),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+            )
+        }
+
+        // 搜索行：文件夹图标 + 搜索框 + 设置
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                FeatherIcons.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(Spacing.sm))
+            OutlinedTextField(
+                value = query,
+                onValueChange = viewModel::setQuery,
+                modifier = Modifier.weight(1f),
+                placeholder = { Text(stringResource(R.string.knowledge_search_hint)) },
+                singleLine = true,
+                shape = RoundedCornerShape(Radius.sm)
+            )
+            Spacer(Modifier.width(Spacing.sm))
+            IconButton(onClick = { layoutSeed++ }) {
                 Icon(
-                    FeatherIcons.Download,
-                    contentDescription = stringResource(R.string.knowledge_extract),
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-            IconButton(onClick = { showNewEditor = true }) {
-                Icon(
-                    FeatherIcons.Plus,
-                    contentDescription = stringResource(R.string.knowledge_new),
-                    modifier = Modifier.size(18.dp)
+                    FeatherIcons.Settings,
+                    contentDescription = stringResource(R.string.knowledge_relayout),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
 
-        OutlinedTextField(
-            value = query,
-            onValueChange = viewModel::setQuery,
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = Spacing.lg),
-            placeholder = { Text(stringResource(R.string.knowledge_search_hint)) },
-            leadingIcon = {
-                Icon(FeatherIcons.Search, contentDescription = null, modifier = Modifier.size(16.dp))
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(Radius.md)
-        )
+                .weight(1f)
+                .clipToBounds()
+        ) {
+            val density = LocalDensity.current
+            val canvasW = constraints.maxWidth.toFloat()
+            val canvasH = constraints.maxHeight.toFloat()
+            val nodeWpx = with(density) { NODE_WIDTH.toPx() }
+            val nodeHpx = with(density) { NODE_HEIGHT.toPx() }
 
-        Spacer(Modifier.height(Spacing.sm))
-
-        if (entries.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(Spacing.xl),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                Text(
-                    text = stringResource(
-                        if (query.isBlank()) R.string.knowledge_empty else R.string.knowledge_empty_search
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            val positions = remember(entries, canvasW, canvasH, layoutSeed) {
+                computeLayout(entries, canvasW, canvasH)
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    start = Spacing.lg,
-                    end = Spacing.lg,
-                    bottom = Spacing.xl
-                ),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
-            ) {
-                items(entries, key = { it.id }) { entry ->
-                    KnowledgeCard(
-                        entry = entry,
-                        onClick = { editorTarget = entry },
-                        onTogglePin = { viewModel.setPinned(entry.id, !entry.pinned) },
-                        onDelete = { deleteTarget = entry }
+            val links = remember(entries) { computeLinks(entries) }
+
+            if (entries.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(
+                            if (query.isBlank()) R.string.knowledge_empty else R.string.knowledge_empty_search
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            detectTransformGestures { _, panChange, zoomChange, _ ->
+                                scale = (scale * zoomChange).coerceIn(0.35f, 2.5f)
+                                pan += panChange
+                            }
+                        }
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                                translationX = pan.x
+                                translationY = pan.y
+                                transformOrigin = TransformOrigin(0f, 0f)
+                            }
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val dash = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
+                            links.forEach { (a, b) ->
+                                val pa = positions[a] ?: return@forEach
+                                val pb = positions[b] ?: return@forEach
+                                drawLine(
+                                    color = Color(0xFFB0BEC5),
+                                    start = pa,
+                                    end = pb,
+                                    strokeWidth = 1.2f,
+                                    pathEffect = dash
+                                )
+                            }
+                        }
+
+                        entries.forEach { entry ->
+                            val p = positions[entry.id] ?: return@forEach
+                            KnowledgeNode(
+                                entry = entry,
+                                modifier = Modifier.offset {
+                                    IntOffset(
+                                        (p.x - nodeWpx / 2f).roundToInt(),
+                                        (p.y - nodeHpx / 2f).roundToInt()
+                                    )
+                                },
+                                onClick = { editorTarget = entry }
+                            )
+                        }
+                    }
+
+                    // 右下角悬浮操作组
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(Spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        FabCircle(
+                            icon = FeatherIcons.Maximize2,
+                            description = stringResource(R.string.knowledge_zoom_reset),
+                            onClick = {
+                                scale = 1f
+                                pan = Offset.Zero
+                            }
+                        )
+                        FabCircle(
+                            icon = FeatherIcons.Link2,
+                            description = stringResource(R.string.knowledge_relayout),
+                            onClick = { layoutSeed++ }
+                        )
+                        FabCircle(
+                            icon = FeatherIcons.Download,
+                            description = stringResource(R.string.knowledge_extract),
+                            enabled = !busy && !currentSessionId.isNullOrBlank(),
+                            onClick = { currentSessionId?.let { viewModel.extractFromSession(it) {} } }
+                        )
+                        FabCircle(
+                            icon = FeatherIcons.Plus,
+                            description = stringResource(R.string.knowledge_new),
+                            onClick = { showNewEditor = true }
+                        )
+                    }
                 }
             }
         }
@@ -180,6 +293,12 @@ internal fun KnowledgeLibraryScreen(
             onDismiss = {
                 showNewEditor = false
                 editorTarget = null
+            },
+            onDelete = editorTarget?.let { target ->
+                {
+                    editorTarget = null
+                    deleteTarget = target
+                }
             },
             onSave = { title, content, tags ->
                 viewModel.save(editorTarget?.id, title, content, tags) { ok ->
@@ -219,124 +338,171 @@ internal fun KnowledgeLibraryScreen(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+/** 图上的单个记忆节点：白底细边框卡片，标题 + 两行摘要。 */
 @Composable
-private fun KnowledgeCard(
+private fun KnowledgeNode(
     entry: KnowledgeEntry,
-    onClick: () -> Unit,
-    onTogglePin: () -> Unit,
-    onDelete: () -> Unit
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
-    val timeText = remember(entry.updatedAt) {
-        SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(entry.updatedAt))
-    }
-
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.md))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-            .combinedClickable(onClick = onClick, onLongClick = { menuExpanded = true })
-            .padding(horizontal = Spacing.md, vertical = Spacing.sm)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (entry.pinned) {
-                Icon(
-                    FeatherIcons.Star,
-                    contentDescription = stringResource(R.string.knowledge_pinned),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(13.dp)
-                )
-                Spacer(Modifier.width(Spacing.xs))
-            }
-            Text(
-                text = entry.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
+        modifier = modifier
+            .width(NODE_WIDTH)
+            .height(NODE_HEIGHT)
+            .clip(RoundedCornerShape(Radius.xs))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(
+                width = if (entry.pinned) 1.5.dp else 0.8.dp,
+                color = if (entry.pinned) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outlineVariant,
+                shape = RoundedCornerShape(Radius.xs)
             )
-            Box {
-                IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(28.dp)) {
-                    Icon(
-                        FeatherIcons.MoreVertical,
-                        contentDescription = null,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                stringResource(
-                                    if (entry.pinned) R.string.knowledge_unpin else R.string.knowledge_pin
-                                )
-                            )
-                        },
-                        onClick = {
-                            menuExpanded = false
-                            onTogglePin()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                stringResource(R.string.common_delete),
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        },
-                        onClick = {
-                            menuExpanded = false
-                            onDelete()
-                        }
-                    )
-                }
-            }
-        }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 4.dp)
+    ) {
+        Text(
+            text = entry.title,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            fontSize = 10.sp,
+            lineHeight = 12.sp
+        )
         Text(
             text = entry.content,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 2.dp)
+            fontSize = 8.sp,
+            lineHeight = 10.sp,
+            modifier = Modifier.padding(top = 1.dp)
         )
-        Row(
-            modifier = Modifier.padding(top = Spacing.xs),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = timeText,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+    }
+}
+
+@Composable
+private fun FabCircle(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(46.dp)
+            .clip(CircleShape)
+            .background(
+                if (enabled) MaterialTheme.colorScheme.primaryContainer
+                else MaterialTheme.colorScheme.surfaceVariant
             )
-            if (entry.hitCount > 0) {
-                Spacer(Modifier.width(Spacing.sm))
-                Text(
-                    text = stringResource(R.string.knowledge_hits, entry.hitCount),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            icon,
+            contentDescription = description,
+            tint = if (enabled) MaterialTheme.colorScheme.onPrimaryContainer
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+/**
+ * 简化力导向布局：斥力 + 共享标签引力 + 向心，迭代 60 轮。
+ * 返回每个条目 id 的中心坐标。
+ */
+private fun computeLayout(
+    entries: List<KnowledgeEntry>,
+    width: Float,
+    height: Float
+): Map<Long, Offset> {
+    if (entries.isEmpty() || width <= 0f || height <= 0f) return emptyMap()
+    val n = entries.size
+    val cx = width / 2f
+    val cy = height / 2f
+    val radius = min(width, height) * 0.34f
+    val ids = entries.map { it.id }
+    val pos = HashMap<Long, Offset>(n)
+    entries.forEachIndexed { i, entry ->
+        val angle = (2.0 * PI * i / n).toFloat()
+        pos[entry.id] = Offset(cx + radius * cos(angle), cy + radius * sin(angle))
+    }
+
+    val links = computeLinks(entries)
+    repeat(60) {
+        val disp = HashMap<Long, Offset>(n)
+        for (i in 0 until n) {
+            for (j in i + 1 until n) {
+                val a = pos[ids[i]] ?: continue
+                val b = pos[ids[j]] ?: continue
+                var delta = a - b
+                var dist = delta.getDistance()
+                if (dist < 1f) {
+                    delta = Offset(1f, 0f)
+                    dist = 1f
+                }
+                val force = 9000f / (dist * dist)
+                val f = delta / dist * force
+                disp[ids[i]] = (disp[ids[i]] ?: Offset.Zero) + f
+                disp[ids[j]] = (disp[ids[j]] ?: Offset.Zero) - f
             }
-            Spacer(Modifier.weight(1f))
-            entry.tags.take(3).forEach { tag ->
-                Text(
-                    text = "#$tag",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = Spacing.xs)
-                )
+        }
+        links.forEach { (a, b) ->
+            val pa = pos[a] ?: return@forEach
+            val pb = pos[b] ?: return@forEach
+            val delta = pb - pa
+            val dist = delta.getDistance().coerceAtLeast(1f)
+            val force = (dist - 170f) * 0.03f
+            val f = delta / dist * force
+            disp[a] = (disp[a] ?: Offset.Zero) + f
+            disp[b] = (disp[b] ?: Offset.Zero) - f
+        }
+        ids.forEach { id ->
+            val p = pos[id] ?: return@forEach
+            disp[id] = (disp[id] ?: Offset.Zero) + (Offset(cx, cy) - p) * 0.012f
+        }
+        ids.forEach { id ->
+            val p = pos[id] ?: return@forEach
+            val d = disp[id] ?: Offset.Zero
+            val len = d.getDistance()
+            val capped = if (len > 18f) d / len * 18f else d
+            pos[id] = p + capped
+        }
+    }
+    return pos
+}
+
+/** 共享标签的节点之间连边；每对只连一次，总量封顶避免长会话卡顿。 */
+private fun computeLinks(entries: List<KnowledgeEntry>): List<Pair<Long, Long>> {
+    val byTag = HashMap<String, MutableList<Long>>()
+    entries.forEach { entry ->
+        entry.tags.forEach { tag ->
+            byTag.getOrPut(tag) { mutableListOf() } += entry.id
+        }
+    }
+    val links = LinkedHashSet<Pair<Long, Long>>()
+    byTag.values.forEach { ids ->
+        if (ids.size < 2) return@forEach
+        for (i in ids.indices) {
+            for (j in i + 1 until ids.size) {
+                val a = minOf(ids[i], ids[j])
+                val b = maxOf(ids[i], ids[j])
+                links += a to b
+                if (links.size >= 400) return links.toList()
             }
         }
     }
+    return links.toList()
 }
 
 @Composable
 private fun KnowledgeEditorDialog(
     entry: KnowledgeEntry?,
     onDismiss: () -> Unit,
+    onDelete: (() -> Unit)? = null,
     onSave: (title: String, content: String, tags: String) -> Unit
 ) {
     var title by remember(entry) { mutableStateOf(entry?.title.orEmpty()) }
@@ -384,8 +550,18 @@ private fun KnowledgeEditorDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_cancel))
+            Row {
+                if (onDelete != null) {
+                    TextButton(onClick = onDelete) {
+                        Text(
+                            stringResource(R.string.common_delete),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.common_cancel))
+                }
             }
         }
     )

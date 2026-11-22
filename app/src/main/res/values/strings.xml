@@ -2372,8 +2372,8 @@
     <string name="token_usage_open">Token 用量</string>
 
     <!-- 记忆知识库 -->
-    <string name="knowledge_title">记忆知识库</string>
-    <string name="knowledge_search_hint">搜索标题、内容或标签</string>
+    <string name="knowledge_title">记忆库</string>
+    <string name="knowledge_search_hint">搜索记忆...</string>
     <string name="knowledge_extract">从当前会话提取</string>
     <string name="knowledge_new">新建知识</string>
     <string name="knowledge_empty">还没有知识条目，聊几轮后会自动沉淀</string>
@@ -2389,4 +2389,7 @@
     <string name="knowledge_save_failed">保存失败</string>
     <string name="knowledge_pin">置顶</string>
     <string name="knowledge_unpin">取消置顶</string>
+    <string name="knowledge_relayout">重新布局</string>
+    <string name="knowledge_zoom_reset">复位视图</string>
+    <string name="knowledge_node_count">%1$d 条记忆</string>
 </resources>

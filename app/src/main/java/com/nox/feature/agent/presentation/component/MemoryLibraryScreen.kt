@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -91,8 +92,9 @@ import kotlin.math.sin
 
 private val MEMORY_NODE_WIDTH = 132.dp
 private val MEMORY_NODE_HEIGHT = 62.dp
-private const val MEMORY_MIN_SCALE = 0.35f
-private const val MEMORY_MAX_SCALE = 2.5f
+// 缩放范围对齐 Operit（0.2..5）：节点多时能缩到看清全图，放大时能看清单张卡片。
+private const val MEMORY_MIN_SCALE = 0.2f
+private const val MEMORY_MAX_SCALE = 5f
 
 /**
  * 记忆图谱页（Operit 式）：多记忆空间、文件夹、节点图、混合检索、抽取设置。
@@ -514,7 +516,9 @@ private fun MemoryNodeCard(
                 else MaterialTheme.colorScheme.outlineVariant,
                 shape = RoundedCornerShape(Radius.xs)
             )
-            .clickable(onClick = onClick)
+            // 用 detectTapGestures 而不是 clickable：clickable 会消费 down 事件，
+            // 双指缩放时第一根手指按在卡片上就收不到完整手势，表现为「手指收缩放不了」。
+            .pointerInput(Unit) { detectTapGestures(onTap = { onClick() }) }
             .padding(horizontal = 6.dp, vertical = 4.dp)
     ) {
         Text(
@@ -873,11 +877,12 @@ private fun WeightSlider(label: String, value: Float, onChange: (Float) -> Unit)
     }
 }
 
+// 只做宽松边界（±2 屏），防止整张图被拖丢；不再按 1/scale 卡死，否则缩小后拖不动。
 private fun clampMemoryOffset(offset: Offset, scale: Float, width: Float, height: Float): Offset {
     if (width <= 0f || height <= 0f) return offset
     return Offset(
-        offset.x.coerceIn(-width / scale, width),
-        offset.y.coerceIn(-height / scale, height)
+        offset.x.coerceIn(-width * 2f, width * 2f),
+        offset.y.coerceIn(-height * 2f, height * 2f)
     )
 }
 
@@ -902,7 +907,9 @@ private fun computeMemoryLayout(
         pos[entry.id] = Offset(cx + radius * cos(angle), cy + radius * sin(angle))
     }
 
-    repeat(60) {
+    // 参数对齐 Operit 的 GraphVisualizer：斥力 380000（原来 9000 太弱，节点挤成一团后
+    // 靠碰撞分离硬推开，所以铺满屏幕）、向心力 0.005、单轮位移上限 50、迭代 100。
+    repeat(100) {
         val disp = HashMap<Long, Offset>(n)
         for (i in 0 until n) {
             for (j in i + 1 until n) {
@@ -914,7 +921,7 @@ private fun computeMemoryLayout(
                     delta = Offset(1f, 0f)
                     dist = 1f
                 }
-                val force = 9000f / (dist * dist)
+                val force = 380000f / (dist * dist)
                 val f = delta / dist * force
                 disp[ids[i]] = (disp[ids[i]] ?: Offset.Zero) + f
                 disp[ids[j]] = (disp[ids[j]] ?: Offset.Zero) - f
@@ -922,13 +929,13 @@ private fun computeMemoryLayout(
         }
         ids.forEach { id ->
             val p = pos[id] ?: return@forEach
-            disp[id] = (disp[id] ?: Offset.Zero) + (Offset(cx, cy) - p) * 0.012f
+            disp[id] = (disp[id] ?: Offset.Zero) + (Offset(cx, cy) - p) * 0.005f
         }
         ids.forEach { id ->
             val p = pos[id] ?: return@forEach
             val d = disp[id] ?: Offset.Zero
             val len = d.getDistance()
-            val capped = if (len > 18f) d / len * 18f else d
+            val capped = if (len > 50f) d / len * 50f else d
             pos[id] = p + capped
         }
         repeat(3) {

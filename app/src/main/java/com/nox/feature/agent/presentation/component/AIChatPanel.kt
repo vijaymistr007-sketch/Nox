@@ -2040,10 +2040,6 @@ fun AIChatPanel(
                     stats = currentSessionId?.let { sessionCallStats[it] },
                     rounds = messages.count { it.role == MessageRole.USER },
                     steps = messages.count { it.role == MessageRole.ASSISTANT },
-                    onCompact = {
-                        showTokenUsage = false
-                        viewModel.compactCurrentSession()
-                    },
                     onDismiss = { showTokenUsage = false }
                 )
             }

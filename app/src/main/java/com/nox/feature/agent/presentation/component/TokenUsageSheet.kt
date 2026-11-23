@@ -50,7 +50,6 @@ internal fun TokenUsageSheet(
     stats: SessionCallStats?,
     rounds: Int,
     steps: Int,
-    onCompact: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val progress = if (contextLimit > 0) (contextUsed.toFloat() / contextLimit).coerceIn(0f, 1f) else 0f
@@ -202,15 +201,6 @@ internal fun TokenUsageSheet(
                 }
             }
 
-            if (onCompact != null) {
-                Button(
-                    onClick = onCompact,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(Radius.md)
-                ) {
-                    Text(stringResource(R.string.token_usage_compact))
-                }
-            }
         }
     }
 }

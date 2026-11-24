@@ -1,11 +1,11 @@
 ---
 name: nox-plugin-dev
-description: Nox（AiCode 二改）插件开发完整指南：plugin.json 全字段、13 种贡献类型、12 个 UI 槽位、runtime 的 JSON-RPC 协议与 handler 分发、页面桥 API 与 data:// 存储、UI 组件库、悬浮窗、工具与 hook 定义、打包安装调试与商店发布流程
+description: Aiwx 插件开发完整指南：plugin.json 全字段、13 种贡献类型、12 个 UI 槽位、runtime 的 JSON-RPC 协议与 handler 分发、页面桥 API 与 data:// 存储、UI 组件库、悬浮窗、工具与 hook 定义、打包安装调试与商店发布流程
 ---
 
-# Nox 插件开发
+# Aiwx 插件开发
 
-Nox 的插件是一个 zip 包，靠包根 `plugin.json` 声明它要贡献什么：AI 工具、路径页面、技能、子代理、MCP 服务器、供应商、生命周期 hook、界面入口。宿主负责解包、校验、注册、启停，并把插件的能力接入对应位置。
+Aiwx 的插件是一个 zip 包，靠包根 `plugin.json` 声明它要贡献什么：AI 工具、路径页面、技能、子代理、MCP 服务器、供应商、生命周期 hook、界面入口。宿主负责解包、校验、注册、启停，并把插件的能力接入对应位置。
 
 开发前先明确一件事：**插件不是沙箱里的小程序**。声明了 `runtime` 的插件会作为独立进程跑在容器里（Node 或 Python），能读写文件、起服务、调外部命令；只有 HTML 页面型插件才跑在 WebView 沙箱里。这决定了两类插件的调试方式与能力边界。
 

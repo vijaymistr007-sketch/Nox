@@ -23,7 +23,7 @@ import javax.inject.Inject
  * 手机控制：通过无障碍服务操作宿主手机。
  *
  * 与 `Shizuku`（shell 身份跑命令）和 `Root`（root）都不同，这条通道不依赖任何特权，
- * 只要用户开启了 Nox 的无障碍服务，就能读界面、点控件、输入文字、打开应用。
+ * 只要用户开启了 Aiwx 的无障碍服务，就能读界面、点控件、输入文字、打开应用。
  */
 class PhoneControlTool @Inject constructor(
     private val manager: PhoneControlManager,
@@ -138,7 +138,7 @@ class PhoneControlTool @Inject constructor(
 
         if (!manager.isEnabled()) {
             return ToolResult.Error(
-                "手机控制未开启：请到「软件权限 → 手机控制」打开 Nox 的无障碍服务",
+                "手机控制未开启：请到「软件权限 → 手机控制」打开 Aiwx 的无障碍服务",
                 code = PhoneControlManager.ERROR_NOT_ENABLED
             )
         }

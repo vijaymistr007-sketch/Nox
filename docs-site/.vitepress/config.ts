@@ -21,14 +21,14 @@ export default defineConfig({
     en: {
       label: 'English',
       lang: 'en',
-      title: 'Nox',
-      titleTemplate: ':title | Nox - AI Coding Tool & Terminal on Android',
-      description: 'Nox is an open-source AI coding and mobile workstation tool for Android. It ships with a built-in Linux container and terminal, letting the AI Agent read and write files, run shell commands and builds on its own — with deep integration of the MCP protocol, Git version control and remote SSH development.',
+      title: 'Aiwx',
+      titleTemplate: ':title | Aiwx - AI Coding Tool & Terminal on Android',
+      description: 'Aiwx is an open-source AI coding and mobile workstation tool for Android. It ships with a built-in Linux container and terminal, letting the AI Agent read and write files, run shell commands and builds on its own — with deep integration of the MCP protocol, Git version control and remote SSH development.',
       head: [
-        ['meta', { name: 'keywords', content: 'Nox, Android AI coding, mobile development, Linux terminal, PRoot, Termux, AI Agent, MCP, code editor, Git client, mobile workstation, remote SSH' }],
-        ['meta', { property: 'og:title', content: 'Nox - AI Coding Tool & Linux Terminal on Android' }],
+        ['meta', { name: 'keywords', content: 'Aiwx, Android AI coding, mobile development, Linux terminal, PRoot, Termux, AI Agent, MCP, code editor, Git client, mobile workstation, remote SSH' }],
+        ['meta', { property: 'og:title', content: 'Aiwx - AI Coding Tool & Linux Terminal on Android' }],
         ['meta', { property: 'og:description', content: 'An open-source AI coding tool for Android with a built-in Linux container and terminal. AI Agent edits code, runs commands and builds; supports MCP tools, Git and remote SSH.' }],
-        ['meta', { name: 'twitter:title', content: 'Nox - AI Coding Tool & Linux Terminal on Android' }],
+        ['meta', { name: 'twitter:title', content: 'Aiwx - AI Coding Tool & Linux Terminal on Android' }],
         ['meta', { name: 'twitter:description', content: 'An open-source AI coding tool for Android with a built-in Linux container and terminal. AI Agent edits code, runs commands and builds; supports MCP tools, Git and remote SSH.' }]
       ],
       themeConfig: {
@@ -70,14 +70,14 @@ export default defineConfig({
         },
         footer: {
           message: 'Open source under GPL-3.0',
-          copyright: 'Copyright © 2026-present Nox'
+          copyright: 'Copyright © 2026-present Aiwx'
         }
       }
     }
   },
-  title: 'Nox',
-  titleTemplate: ':title | Nox - 手机端 AI 编程工具与终端',
-  description: 'Nox 是一款开源的 Android 端 AI 编程与移动工作站工具。内置 Linux 容器与终端环境，AI Agent 可自主读写文件、执行 Shell 命令与运行构建，深度集成 MCP 协议、Git 版本控制与远程 SSH 开发。',
+  title: 'Aiwx',
+  titleTemplate: ':title | Aiwx - 手机端 AI 编程工具与终端',
+  description: 'Aiwx 是一款开源的 Android 端 AI 编程与移动工作站工具。内置 Linux 容器与终端环境，AI Agent 可自主读写文件、执行 Shell 命令与运行构建，深度集成 MCP 协议、Git 版本控制与远程 SSH 开发。',
   // GitHub Pages 不支持无扩展名路由（/terms 会 404），因此生成 .html 路径
   cleanUrls: false,
   lastUpdated: true,
@@ -87,16 +87,16 @@ export default defineConfig({
   head: [
     ['link', { rel: 'icon', href: '/logo.png', type: 'image/png' }],
     ['meta', { name: 'theme-color', content: '#3c8772' }],
-    ['meta', { name: 'keywords', content: 'Nox, Android AI 编程, 手机编程, 移动端开发, Linux 终端, PRoot, Termux, AI Agent, MCP 协议, 手机代码编辑器, Git 客户端, 移动工作站, 手机跑终端, 远程 SSH 开发' }],
+    ['meta', { name: 'keywords', content: 'Aiwx, Android AI 编程, 手机编程, 移动端开发, Linux 终端, PRoot, Termux, AI Agent, MCP 协议, 手机代码编辑器, Git 客户端, 移动工作站, 手机跑终端, 远程 SSH 开发' }],
     ['meta', { name: 'author', content: 'xzyy03' }],
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:site_name', content: 'Nox' }],
-    ['meta', { property: 'og:title', content: 'Nox - 手机端 AI 编程工具与内置 Linux 终端' }],
+    ['meta', { property: 'og:site_name', content: 'Aiwx' }],
+    ['meta', { property: 'og:title', content: 'Aiwx - 手机端 AI 编程工具与内置 Linux 终端' }],
     ['meta', { property: 'og:description', content: 'Android 端全功能 AI 编程工具：内置 Linux 容器与终端、AI Agent 自动修改代码与执行命令、MCP 工具扩展、Git 版本管理与远程 SSH 连接。' }],
     ['meta', { property: 'og:image', content: 'https://xzyy03.github.io/Nox/logo.png' }],
     ['meta', { property: 'og:url', content: 'https://xzyy03.github.io/Nox/' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
-    ['meta', { name: 'twitter:title', content: 'Nox - 手机端 AI 编程工具与内置 Linux 终端' }],
+    ['meta', { name: 'twitter:title', content: 'Aiwx - 手机端 AI 编程工具与内置 Linux 终端' }],
     ['meta', { name: 'twitter:description', content: 'Android 端全功能 AI 编程工具：内置 Linux 容器与终端、AI Agent 自动修改代码与执行命令、MCP 工具扩展、Git 版本管理与远程 SSH 连接。' }],
     ['meta', { name: 'twitter:image', content: 'https://xzyy03.github.io/Nox/logo.png' }]
   ],
@@ -227,7 +227,7 @@ export default defineConfig({
     },
     footer: {
       message: '基于 GPL-3.0 协议开源',
-      copyright: 'Copyright © 2026-至今 Nox'
+      copyright: 'Copyright © 2026-至今 Aiwx'
     }
   },
   vite: {

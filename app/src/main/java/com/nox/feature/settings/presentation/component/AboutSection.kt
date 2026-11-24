@@ -137,7 +137,7 @@ internal fun AboutSection(
                 title = stringResource(R.string.about_community),
                 onClick = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("Nox 交流群", "1125470056"))
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Aiwx 交流群", "1125470056"))
                     Toast.makeText(context, R.string.about_community_copied, Toast.LENGTH_SHORT).show()
                 },
                 trailing = {

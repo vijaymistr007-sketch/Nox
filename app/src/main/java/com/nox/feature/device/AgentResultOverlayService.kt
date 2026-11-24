@@ -34,7 +34,7 @@ import com.nox.core.util.FileLogger
  * AI 操作手机时的悬浮反馈，两种形态：
  *
  * - 思考中：顶部的窄胶囊，打开应用后出现一次，告诉用户 AI 正在接管；
- * - 已完成：底部卡片，展示结果并提供回到 Nox 的入口。
+ * - 已完成：底部卡片，展示结果并提供回到 Aiwx 的入口。
  *
  * 全程用自绘 View：悬浮窗没有 ViewTreeLifecycleOwner，放 ComposeView 会崩。
  */
@@ -172,7 +172,7 @@ class AgentResultOverlayService : Service() {
             height = (resources.displayMetrics.heightPixels * 0.42f).toInt()
         })
 
-        // 底部按钮：复制 / 完成 / 回到 Nox
+        // 底部按钮：复制 / 完成 / 回到 Aiwx
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -180,13 +180,13 @@ class AgentResultOverlayService : Service() {
         actions.addView(
             iconButton(CopyGlyphView(this)) {
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                clipboard?.setPrimaryClip(ClipData.newPlainText("Nox", detail))
+                clipboard?.setPrimaryClip(ClipData.newPlainText("Aiwx", detail))
                 Toast.makeText(this, "已复制", Toast.LENGTH_SHORT).show()
             },
             LinearLayout.LayoutParams(dp(48), dp(48))
         )
         actions.addView(pillButton("完成", filled = false) { stopSelf() }, weighted())
-        actions.addView(pillButton("回到 Nox", filled = true) {
+        actions.addView(pillButton("回到 Aiwx", filled = true) {
             stopSelf()
             val open = Intent(this, MainActivity::class.java).apply {
                 addFlags(

@@ -1,7 +1,7 @@
 package com.nox.feature.agent.domain.tool.file
 
 import com.google.gson.JsonArray
-import com.google.gson.JsonElement
+import com.google.gson.JsonElement as GsonElement
 import com.google.gson.JsonObject as GsonObject
 import com.nox.core.util.AILogger
 import com.nox.core.util.FileLogger
@@ -493,7 +493,7 @@ class GenerateVideoTool @Inject constructor(
         }
         for (container in listOf("data", "output", "result", "video", "videos", "content")) {
             val element = obj.get(container) ?: continue
-            val first: JsonElement? = when {
+            val first: GsonElement? = when {
                 element.isJsonArray -> element.asJsonArray.firstOrNull()
                 element.isJsonObject -> element
                 else -> null
@@ -521,7 +521,7 @@ class GenerateVideoTool @Inject constructor(
         return pickUri(response)
     }
 
-    private fun pickUri(element: JsonElement?): String? {
+    private fun pickUri(element: GsonElement?): String? {
         val obj = element?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
         obj.get("video")?.takeIf { it.isJsonObject }?.asJsonObject?.let { video ->
             for (key in URL_KEYS) {

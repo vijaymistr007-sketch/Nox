@@ -88,10 +88,14 @@ class ProviderKeyTool @Inject constructor(
             // 用户配了多个供应商时，只返回第一个会被误读成「只有一个」。
             if (target == null) {
                 val current = currentProviderAndModel(context, providers)
+                // 当前会话在用的供应商排最前：模型常常只看列表首项就下结论，
+                // 按 sortOrder 排会让它误以为「第一个」就是自己。
+                val ordered = providers.sortedByDescending { if (it.id == current.first) 1 else 0 }
                 val list = buildJsonArray {
-                    providers.forEach { p ->
+                    ordered.forEach { p ->
                         add(buildJsonObject {
                             put("name", p.name)
+                            put("id", p.id)
                             put("type", p.type.name)
                             put("baseUrl", p.effectiveBaseUrl(p.firstUsableApiKey))
                             put("model", p.effectiveModel)
@@ -103,6 +107,7 @@ class ProviderKeyTool @Inject constructor(
                         })
                     }
                 }
+                val currentProvider = providers.firstOrNull { it.id == current.first }
                 return ToolResult.Success(buildJsonObject {
                     put("count", providers.size)
                     put("enabledCount", providers.count { it.isEnabled })
@@ -110,6 +115,16 @@ class ProviderKeyTool @Inject constructor(
                     put("currentProviderId", current.first.orEmpty())
                     put("currentProviderName", current.second ?: "")
                     put("currentModel", current.third.orEmpty())
+                    currentProvider?.let { p ->
+                        put("currentProvider", buildJsonObject {
+                            put("id", p.id)
+                            put("name", p.name)
+                            put("type", p.type.name)
+                            put("baseUrl", p.effectiveBaseUrl(p.firstUsableApiKey))
+                            put("model", current.third ?: p.effectiveModel)
+                            put("keyCount", p.apiKeys.count { it.value.isNotBlank() })
+                        })
+                    }
                     put("providers", list)
                 })
             }
@@ -141,6 +156,7 @@ class ProviderKeyTool @Inject constructor(
 
             val payload = buildJsonObject {
                 put("name", provider.name)
+                put("id", provider.id)
                 put("type", provider.type.name)
                 put("baseUrl", provider.effectiveBaseUrl(key))
                 put("model", model)
@@ -151,6 +167,7 @@ class ProviderKeyTool @Inject constructor(
                 put("multiKeyEnabled", provider.multiKeyEnabled)
                 put("effectiveKeyCount", provider.effectiveApiKeys.size)
                 put("enabled", provider.isEnabled)
+                put("isCurrent", provider.id == context.providerId)
                 testResult?.let { result ->
                     put("testSuccess", result.success)
                     put("testLatencyMs", result.latencyMs)

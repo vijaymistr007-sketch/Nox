@@ -222,11 +222,23 @@ class StatefulAgentWorkflow @Inject constructor(
     }
 
     private suspend fun getEffectiveProvider(sessionId: String?): AIProvider {
+        val config = resolveEffectiveProviderConfig(sessionId)
+        return createStandaloneProvider(config, sessionId)
+    }
+
+    /**
+     * 解析并校验当前生效的供应商配置（会话绑定 → 默认模型，含失效回退）。
+     *
+     * 回合开始时先拿它一次，既用它建 provider，也把真实 provider/model 回写到
+     * [AgentContext]，让系统提示词与工具（provider_key）报的是同一个权威值——
+     * 模型因此不需要再去读库或环境变量推断自己是哪个模型。
+     */
+    private suspend fun resolveEffectiveProviderConfig(sessionId: String?): AIProviderConfig {
         val config = resolveProviderConfig(sessionId)
             ?: throw IllegalStateException("尚未配置 AI 供应商，请到设置中添加并选择一个")
         if (!config.hasUsableApiKey) throw IllegalStateException("「${config.name}」未填写 API Key")
         if (config.effectiveModel.isBlank()) throw IllegalStateException("「${config.name}」未选择模型")
-        return createStandaloneProvider(config, sessionId)
+        return config
     }
 
     /**
@@ -521,6 +533,17 @@ class StatefulAgentWorkflow @Inject constructor(
             )
         )
 
+        // 先解析真实生效的 provider/model 并回写进上下文：
+        // 系统提示词里的「当前模型」与 provider_key 工具的 currentModel 都以此为准，
+        // 避免模型自己去翻 llm_call_records / ai_providers / NOX_PROVIDER_* 环境变量猜（环境变量
+        // 只代表容器启动时注入的默认供应商，不等于本会话正在用的渠道）。
+        val resolvedConfig = resolveEffectiveProviderConfig(currentContext.sessionId)
+        currentContext = currentContext.copy(
+            providerId = resolvedConfig.id,
+            providerName = resolvedConfig.name,
+            model = resolvedConfig.effectiveModel
+        )
+
         // 提示词构建会读取技能/子代理/记忆等文件（远程模式经 SFTP），必须离开收集本工作流的线程（Main），
         // 否则远程模式下每次会话首次发消息都会在主线程做多次文件/网络往返。
         val promptStartedNs = System.nanoTime()
@@ -534,7 +557,7 @@ class StatefulAgentWorkflow @Inject constructor(
         )
         val providerStartedNs = System.nanoTime()
         FileLogger.memoryCheckpoint(TAG, "provider.start", details = "operation=$providerStartedNs")
-        val aiProvider = getEffectiveProvider(currentContext.sessionId)
+        val aiProvider = createStandaloneProvider(resolvedConfig, currentContext.sessionId)
         FileLogger.memoryCheckpoint(
             TAG,
             "provider.ready",

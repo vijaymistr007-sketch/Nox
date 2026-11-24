@@ -295,7 +295,8 @@ class SystemPromptProvider @Inject constructor(
             workspaceContent,
             environmentContent,
             currentDate(),
-            goal = renderGoalBlock(agentContext)
+            goal = renderGoalBlock(agentContext),
+            model = modelLine(agentContext)
         )
 
         // 4. 压缩空清单展开留下的多余空行；稳定基线在前、动态内容集中在末尾片段，均利于 KV Cache。
@@ -328,7 +329,8 @@ class SystemPromptProvider @Inject constructor(
             workspaceSource.build(ctx),
             environmentSource.build(ctx),
             currentDate(),
-            goal = renderGoalBlock(ctx)
+            goal = renderGoalBlock(ctx),
+            model = modelLine(ctx)
         )
     }
 
@@ -364,7 +366,8 @@ class SystemPromptProvider @Inject constructor(
                 projectRules?.project,
                 workspaceSource.build(agentContext),
                 environmentSource.build(agentContext),
-                currentDate()
+                currentDate(),
+                model = modelLine(agentContext)
             )
         )
 
@@ -401,7 +404,8 @@ class SystemPromptProvider @Inject constructor(
                 workspaceSource.build(agentContext),
                 environmentSource.build(agentContext),
                 currentDate(),
-                definition.name
+                definition.name,
+                model = modelLine(agentContext)
             )
         )
     }
@@ -419,7 +423,8 @@ class SystemPromptProvider @Inject constructor(
         environment: String,
         date: String,
         subAgentName: String = "",
-        goal: String? = null
+        goal: String? = null,
+        model: String? = null
     ): String {
         var out = text
         out = out.replace(SKILLS_VAR, skills.orEmpty())
@@ -434,7 +439,20 @@ class SystemPromptProvider @Inject constructor(
         out = out.replace(DATE_VAR, date)
         out = out.replace(SUBAGENT_NAME_VAR, subAgentName)
         out = out.replace(GOAL_VAR, goal.orEmpty())
+        out = out.replace(MODEL_VAR, model.orEmpty())
         return out
+    }
+
+    /**
+     * 「当前模型」展示行。
+     *
+     * 值来自工作流每轮解析后的真实 provider/model（含会话绑定失效后的回退结果），
+     * 因此提示词里这一行是权威事实：模型不需要、也不应该再去翻数据库或环境变量推断自己是谁。
+     */
+    private fun modelLine(ctx: AgentContext): String = when {
+        ctx.model.isNullOrBlank() -> "未知（调用 provider_key 获取）"
+        ctx.providerName.isNullOrBlank() -> ctx.model
+        else -> "${ctx.providerName} / ${ctx.model}"
     }
 
     private fun currentDate(): String =
@@ -500,6 +518,7 @@ class SystemPromptProvider @Inject constructor(
         const val WORKSPACE_VAR = "{{NOX_WORKSPACE}}"
         const val ENVIRONMENT_VAR = "{{NOX_ENVIRONMENT}}"
         const val DATE_VAR = "{{NOX_DATE}}"
+        const val MODEL_VAR = "{{NOX_MODEL}}"
         const val GOAL_VAR = "{{NOX_GOAL}}"
         /** goal 自主循环的注入块模板（prompts/agent/goal.md）；占位符换成目标文本。 */
         const val GOAL_FILE = "agent/goal.md"

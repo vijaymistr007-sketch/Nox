@@ -86,9 +86,14 @@ data class AgentContext(
     /**
      * 本会话绑定的供应商 id 与模型名。工具（如 provider_key）用它回答「我现在用的是什么模型」；
      * 为空表示会话未绑定，调用方回退到默认模型设置。
+     *
+     * 执行回合时由工作流按实际解析结果回写（含回退后的真实值），因此工具执行期间读到的是权威值，
+     * 而不是会话表里可能已失效的绑定。
      */
     val providerId: String? = null,
     val model: String? = null,
+    /** 供应商显示名；与 [providerId]/[model] 一同由工作流回写，供提示词直接展示。 */
+    val providerName: String? = null,
     /**
      * 本会话绑定的自定义子代理定义；非空表示这是一个按定义运行的子代理会话，
      * 系统提示词与工具集都按其配置组装（见 [com.nox.feature.agent.domain.prompt.SystemPromptProvider]）。

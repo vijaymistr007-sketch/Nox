@@ -252,7 +252,7 @@ class AgentDefinitionTest {
         assertFalse(def(allowed = listOf("readFile", "search", "list")).canModifyOrExecute())
         // browser 归入写维度（浏览器自动化在 PLAN 下同样被拦截），禁写时须一并禁用
         assertFalse(
-            def(disallowed = listOf("Bash", "terminal", "Shizuku", "writeFile", "editFile", "generateImage", "browser"))
+            def(disallowed = listOf("Bash", "terminal", "Shizuku", "writeFile", "editFile", "generateImage", "generateVideo", "browser"))
                 .canModifyOrExecute()
         )
     }

@@ -1,6 +1,6 @@
 <p align="center">
-  <img src="docs/icon-nox.webp" width="112" alt="Nox" />
-  <h1 align="center">Nox</h1>
+  <img src="docs/icon-nox.webp" width="112" alt="Aiwx" />
+  <h1 align="center">Aiwx</h1>
   <p align="center">
     A miuix / HyperOS style UI fork of AiCode, based on jieapi/aicode
     <br />
@@ -9,7 +9,7 @@
 </p>
 
 > [!IMPORTANT]
-> **This repository is Nox, an unofficial UI fork of AiCode, released under GPL-3.0.**
+> **This repository is Aiwx, an unofficial UI fork of AiCode, released under GPL-3.0.**
 >
 > - **Original author**: [jieapi](https://github.com/jieapi) (author of AiCode)
 > - **Upstream repository**: [github.com/jieapi/aicode](https://github.com/jieapi/aicode)
@@ -26,16 +26,16 @@
 <p align="center">
   <table>
     <tr>
-      <td align="center"><img src="docs/screenshots/chat.jpg" alt="Nox chat - AI conversation, tool calls and reasoning" width="270"/></td>
-      <td align="center"><img src="docs/screenshots/drawer.jpg" alt="Nox drawer - session list with roles, browser and settings" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/chat.jpg" alt="Aiwx chat - AI conversation, tool calls and reasoning" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/drawer.jpg" alt="Aiwx drawer - session list with roles, browser and settings" width="270"/></td>
     </tr>
     <tr>
       <td align="center">Chat · AI Conversation</td>
       <td align="center">Drawer · Sessions & Entry Points</td>
     </tr>
     <tr>
-      <td align="center"><img src="docs/screenshots/settings.jpg" alt="Nox settings - preferences, appearance and AI configuration" width="270"/></td>
-      <td align="center"><img src="docs/screenshots/about.jpg" alt="Nox about - version, updates and repositories" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/settings.jpg" alt="Aiwx settings - preferences, appearance and AI configuration" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/about.jpg" alt="Aiwx about - version, updates and repositories" width="270"/></td>
     </tr>
     <tr>
       <td align="center">Settings · Preferences & AI</td>
@@ -48,9 +48,9 @@
 
 ## Overview
 
-Nox is a universal AI coding agent that runs on Android, packing a full Linux development environment into your phone: it bundles a terminal, and the AI agent can read and write files, run shell commands and run build tools, so writing, debugging and building all happen on-device. A remote SSH server can also serve as the execution backend, turning your phone into a mobile workstation for remote projects.
+Aiwx is a universal AI coding agent that runs on Android, packing a full Linux development environment into your phone: it bundles a terminal, and the AI agent can read and write files, run shell commands and run build tools, so writing, debugging and building all happen on-device. A remote SSH server can also serve as the execution backend, turning your phone into a mobile workstation for remote projects.
 
-There is nothing to set up beforehand: install the app and configure a model under AI Vendors. Container images are added or downloaded manually the first time. Nox ships no models and locks you into no vendor: it supports the OpenAI / Anthropic / Gemini protocols plus custom providers, with models, keys and endpoints all configured by you.
+There is nothing to set up beforehand: install the app and configure a model under AI Vendors. Container images are added or downloaded manually the first time. Aiwx ships no models and locks you into no vendor: it supports the OpenAI / Anthropic / Gemini protocols plus custom providers, with models, keys and endpoints all configured by you.
 
 ## Features
 
@@ -100,7 +100,7 @@ There is nothing to set up beforehand: install the app and configure a model und
 
 ## Star
 
-If Nox is helpful to you, give it a [Star](https://github.com/xzyy03/Nox).
+If Aiwx is helpful to you, give it a [Star](https://github.com/xzyy03/Nox).
 
 ## Star History
 
@@ -127,7 +127,7 @@ If Nox is helpful to you, give it a [Star](https://github.com/xzyy03/Nox).
 
 ## Disclaimer
 
-Nox is provided "as is", for learning, research and lawful software development only. Using it for any illegal or infringing purpose is strictly prohibited, including but not limited to unauthorized access to, cracking or reverse engineering of others' software or systems, circumventing technological protection measures, stealing or leaking others' data, or distributing malicious code.
+Aiwx is provided "as is", for learning, research and lawful software development only. Using it for any illegal or infringing purpose is strictly prohibited, including but not limited to unauthorized access to, cracking or reverse engineering of others' software or systems, circumventing technological protection measures, stealing or leaking others' data, or distributing malicious code.
 
 You bear all risks and responsibility for your use of this software. The authors and contributors shall not be liable for any loss arising from your use of, or inability to use, this software, nor for any act you perform using it or its consequences.
 

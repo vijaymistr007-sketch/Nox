@@ -1,6 +1,6 @@
 <p align="center">
-  <img src="docs/icon-nox.webp" width="112" alt="Nox" />
-  <h1 align="center">Nox</h1>
+  <img src="docs/icon-nox.webp" width="112" alt="Aiwx" />
+  <h1 align="center">Aiwx</h1>
   <p align="center">
     基于 AiCode 的 miuix / HyperOS 风格 UI 二改版 · 上游 jieapi/aicode
     <br />
@@ -9,7 +9,7 @@
 </p>
 
 > [!IMPORTANT]
-> **本仓库是 Nox（基于 AiCode 的 UI 二改版，非官方），遵循 GPL-3.0 开源。**
+> **本仓库是 Aiwx（基于 AiCode 的 UI 二改版，非官方），遵循 GPL-3.0 开源。**
 >
 > - **原作者**：[jieapi](https://github.com/jieapi)（AiCode 作者）
 > - **上游仓库**：[github.com/jieapi/aicode](https://github.com/jieapi/aicode)
@@ -26,16 +26,16 @@
 <p align="center">
   <table>
     <tr>
-      <td align="center"><img src="docs/screenshots/chat.jpg" alt="Nox 聊天页 - AI 对话、工具调用与思考过程" width="270"/></td>
-      <td align="center"><img src="docs/screenshots/drawer.jpg" alt="Nox 侧栏 - 会话列表与角色、浏览器、设置入口" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/chat.jpg" alt="Aiwx 聊天页 - AI 对话、工具调用与思考过程" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/drawer.jpg" alt="Aiwx 侧栏 - 会话列表与角色、浏览器、设置入口" width="270"/></td>
     </tr>
     <tr>
       <td align="center">聊天 · AI 对话</td>
       <td align="center">侧栏 · 会话与入口</td>
     </tr>
     <tr>
-      <td align="center"><img src="docs/screenshots/settings.jpg" alt="Nox 设置页 - 偏好、外观与 AI 配置" width="270"/></td>
-      <td align="center"><img src="docs/screenshots/about.jpg" alt="Nox 关于页 - 版本、更新与开源仓库" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/settings.jpg" alt="Aiwx 设置页 - 偏好、外观与 AI 配置" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/about.jpg" alt="Aiwx 关于页 - 版本、更新与开源仓库" width="270"/></td>
     </tr>
     <tr>
       <td align="center">设置 · 偏好与 AI 配置</td>
@@ -48,13 +48,13 @@
 
 ## 简介
 
-Nox 是运行在 Android 上的通用 AI Coding Agent，把一套完整的 Linux 开发环境装进手机：内置终端，AI Agent 能读写文件、执行 Shell 命令、运行构建工具，写代码、调试到构建都在手机本地完成；也可改用远程 SSH 服务器作为执行后端，把手机变成远程项目的移动工作站。
+Aiwx 是运行在 Android 上的通用 AI Coding Agent，把一套完整的 Linux 开发环境装进手机：内置终端，AI Agent 能读写文件、执行 Shell 命令、运行构建工具，写代码、调试到构建都在手机本地完成；也可改用远程 SSH 服务器作为执行后端，把手机变成远程项目的移动工作站。
 
-上手只需装上 App、在「AI 供应商」配好模型即可直接开发；容器镜像首次使用需在设置里手动添加或下载。Nox 不内置模型、不绑定供应商，支持 OpenAI / Anthropic / Gemini 三类协议与自定义供应商，模型、密钥与端点都由你自行配置。
+上手只需装上 App、在「AI 供应商」配好模型即可直接开发；容器镜像首次使用需在设置里手动添加或下载。Aiwx 不内置模型、不绑定供应商，支持 OpenAI / Anthropic / Gemini 三类协议与自定义供应商，模型、密钥与端点都由你自行配置。
 
 ## 本仓库改动
 
-本仓库基于上游 [jieapi/aicode](https://github.com/jieapi/aicode)，品牌改为 Nox、包名为 `com.nox`，界面改为 miuix（HyperOS）观感：
+本仓库基于上游 [jieapi/aicode](https://github.com/jieapi/aicode)，品牌改为 Aiwx、包名为 `com.nox`，界面改为 miuix（HyperOS）观感：
 
 - **主题**：浅灰页底 + 纯白卡片、主色 `#3482FF`、大圆角体系（8/12/16/22/28dp）、字号层级重排；深色模式改为纯黑底 + 深灰卡片。
 - **设置页**：大标题顶栏、22dp 分组卡片、彩色小图标、50×30 胶囊开关、浅灰圆角搜索框，整页字号与图标按 0.9 比例缩小。
@@ -114,7 +114,7 @@ Nox 是运行在 Android 上的通用 AI Coding Agent，把一套完整的 Linux
 
 ## Star
 
-如果 Nox 对你有帮助，欢迎 [Star](https://github.com/xzyy03/Nox) 支持。
+如果 Aiwx 对你有帮助，欢迎 [Star](https://github.com/xzyy03/Nox) 支持。
 
 ## Star History
 
@@ -141,7 +141,7 @@ Nox 是运行在 Android 上的通用 AI Coding Agent，把一套完整的 Linux
 
 ## 免责声明
 
-Nox 按「现状」提供，仅供学习、研究与合法的软件开发用途。严禁将本软件用于任何违法或侵权用途，包括但不限于未经授权入侵、破解、逆向工程他人软件或系统，绕过技术保护措施，窃取或泄露他人数据，传播恶意代码等侵害他人合法权益的行为。
+Aiwx 按「现状」提供，仅供学习、研究与合法的软件开发用途。严禁将本软件用于任何违法或侵权用途，包括但不限于未经授权入侵、破解、逆向工程他人软件或系统，绕过技术保护措施，窃取或泄露他人数据，传播恶意代码等侵害他人合法权益的行为。
 
 使用者应自行承担使用本软件的全部风险与责任；对于使用者因使用或无法使用本软件而产生的任何损失，以及其利用本软件实施的任何行为及后果，作者与贡献者均不承担任何责任。
 

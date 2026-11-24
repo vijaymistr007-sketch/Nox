@@ -57,6 +57,19 @@ class GeminiAdapterTest {
             extraHeaders: Map<String, String>,
             request: Any
         ): Call<ResponseBody> = throw UnsupportedOperationException("本测试只覆盖非流式路径")
+
+        override suspend fun postJson(
+            url: String,
+            apiKey: String,
+            extraHeaders: Map<String, String>,
+            request: Any
+        ): JsonObject = throw UnsupportedOperationException("本测试不覆盖长任务提交路径")
+
+        override suspend fun getJson(
+            url: String,
+            apiKey: String,
+            extraHeaders: Map<String, String>
+        ): JsonObject = throw UnsupportedOperationException("本测试不覆盖长任务轮询路径")
     }
 
     private fun textResponse(

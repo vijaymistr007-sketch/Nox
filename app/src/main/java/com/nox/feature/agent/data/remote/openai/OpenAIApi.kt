@@ -2,6 +2,7 @@ package com.nox.feature.agent.data.remote.openai
 
 import okhttp3.ResponseBody
 import retrofit2.http.Body
+import retrofit2.http.GET
 import retrofit2.http.HeaderMap
 import retrofit2.http.POST
 import retrofit2.http.Streaming
@@ -43,7 +44,7 @@ interface OpenAIApi {
         @Body request: Any
     ): retrofit2.Call<ResponseBody>
 
-    /** Images API：生成图片（POST /v1/images/generations）。 */
+    /// Images API：生成图片（POST /v1/images/generations）。
     @POST
     suspend fun createImage(
         @Url url: String,
@@ -51,4 +52,21 @@ interface OpenAIApi {
         @HeaderMap extraHeaders: Map<String, String> = emptyMap(),
         @Body request: ImageGenerationRequest
     ): ImageGenerationResponse
+
+    /** Videos API：提交视频生成任务（POST /v1/videos）。响应为任务对象（id / status / progress）。 */
+    @POST
+    suspend fun createVideo(
+        @Url url: String,
+        @retrofit2.http.Header("Authorization") authorization: String,
+        @HeaderMap extraHeaders: Map<String, String> = emptyMap(),
+        @Body request: Any
+    ): com.google.gson.JsonObject
+
+    /** Videos API：查询任务状态（GET /v1/videos/{id}）。 */
+    @GET
+    suspend fun getVideo(
+        @Url url: String,
+        @retrofit2.http.Header("Authorization") authorization: String,
+        @HeaderMap extraHeaders: Map<String, String> = emptyMap()
+    ): com.google.gson.JsonObject
 }

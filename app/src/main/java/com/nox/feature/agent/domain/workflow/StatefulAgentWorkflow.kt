@@ -1050,7 +1050,7 @@ class StatefulAgentWorkflow @Inject constructor(
             // 同步文件/网络 IO 阻塞主线程。依赖主线程的工具（浏览器）在自身实现内已切回 Main。
             withContext(Dispatchers.IO) {
                 val result = tool.executeWithContext(toolCall.arguments, context)
-                val attachments = if (name == "sendFile" || name == "generateImage") extractAttachments(result) else emptyList()
+                val attachments = if (name == "sendFile" || name == "generateImage" || name == "generateVideo") extractAttachments(result) else emptyList()
                 val images = if (result is ToolResult.Success) result.images else emptyList()
                 val transportResult = if (attachments.isNotEmpty()) stripAttachments(result) else result
                 val processed = toolOutputStore.process(name, toolCall.id, transportResult)

@@ -128,6 +128,7 @@
     <string name="settings_compaction_model">压缩模型</string>
     <string name="settings_title_model">标题总结模型</string>
     <string name="settings_image_gen_model">生图模型</string>
+    <string name="settings_video_gen_model">视频模型</string>
     <string name="settings_mcp">MCP 服务器</string>
     <string name="settings_skills">技能</string>
     <string name="settings_memory">记忆</string>
@@ -282,7 +283,8 @@
     <string name="settings_refresh_logs">刷新日志</string>    <string name="settings_vision_follow_chat">跟随当前聊天模型</string>
     <string name="settings_compaction_follow_chat">跟随当前聊天模型</string>
     <string name="settings_title_follow_chat">跟随当前聊天模型</string>
-    <string name="settings_image_gen_unconfigured">未配置</string>    <string name="settings_theme_title">外观主题</string>
+    <string name="settings_image_gen_unconfigured">未配置</string>
+    <string name="settings_video_gen_unconfigured">未配置</string>    <string name="settings_theme_title">外观主题</string>
     <string name="settings_app_icon">图标设置</string>
     <string name="app_icon_sheet_title">应用图标</string>
     <string name="app_icon_sheet_hint">切换后会自动回到桌面，部分启动器需要几秒刷新图标</string>
@@ -925,6 +927,7 @@
     <string name="chat_status_browsing_web">正在操作浏览器</string>
     <string name="chat_status_asking_user">正在询问用户</string>
     <string name="chat_status_generating_image">正在生成图片</string>
+    <string name="chat_status_generating_video">正在生成视频</string>
     <string name="chat_status_updating_todo">正在整理待办</string>
     <string name="chat_status_starting_subagent">正在启动子代理</string>
     <string name="chat_status_reading_memory">正在读取记忆</string>
@@ -1882,6 +1885,9 @@
 
     <!-- Image Generation Model -->
     <string name="image_gen_no_models">暂无可用模型。请在「AI 供应商」中添加并配置模型后（需支持图片输出，如 gpt-image-1 / dall-e-3），再选生图模型。</string>
+
+    <!-- Video Generation Model -->
+    <string name="video_gen_no_models">暂无可用模型。请在「AI 供应商」中添加并配置模型后（需支持视频生成，如 sora-2 / veo-3），再选视频模型。</string>
 
     <!-- Web Search Result -->
     <string name="web_search_title">网络搜索</string>

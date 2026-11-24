@@ -42,6 +42,7 @@ import com.nox.feature.settings.data.repository.ExecutionModeHolder
 import com.nox.feature.agent.domain.tool.file.ReadFileTool
 import com.nox.feature.agent.domain.tool.file.SendFileTool
 import com.nox.feature.agent.domain.tool.file.GenerateImageTool
+import com.nox.feature.agent.domain.tool.file.GenerateVideoTool
 import com.nox.feature.agent.domain.tool.file.ViewImageTool
 import com.nox.feature.agent.domain.tool.file.WriteFileTool
 import com.nox.feature.agent.domain.tool.editor.EditFileTool
@@ -416,6 +417,7 @@ object AgentModule {
         writeFileTool: WriteFileTool,
         editFileTool: EditFileTool,
         generateImageTool: GenerateImageTool,
+        generateVideoTool: GenerateVideoTool,
         executeCommandTool: ExecuteCommandTool,
         shizukuTool: ShizukuTool,
         rootShellTool: RootShellTool,
@@ -445,6 +447,7 @@ object AgentModule {
             register("writeFile", writeFileTool)
             register("editFile", editFileTool)
             register("generateImage", generateImageTool)
+            register("generateVideo", generateVideoTool)
             register("Bash", executeCommandTool)
             register("Shizuku", shizukuTool)
             register("Root", rootShellTool)

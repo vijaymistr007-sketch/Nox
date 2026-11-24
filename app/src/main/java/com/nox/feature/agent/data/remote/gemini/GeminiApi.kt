@@ -2,6 +2,7 @@ package com.nox.feature.agent.data.remote.gemini
 
 import okhttp3.ResponseBody
 import retrofit2.http.Body
+import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.HeaderMap
 import retrofit2.http.POST
@@ -47,4 +48,21 @@ interface GeminiApi {
         @HeaderMap extraHeaders: Map<String, String> = emptyMap(),
         @Body request: Any
     ): retrofit2.Call<ResponseBody>
+
+    /** 通用非流式 POST：供 predictLongRunning 这类非 generateContent 形状的端点使用。 */
+    @POST
+    suspend fun postJson(
+        @Url url: String,
+        @Header("x-goog-api-key") apiKey: String,
+        @HeaderMap extraHeaders: Map<String, String> = emptyMap(),
+        @Body request: Any
+    ): com.google.gson.JsonObject
+
+    /** 通用非流式 GET：轮询长任务 operation 状态用。 */
+    @GET
+    suspend fun getJson(
+        @Url url: String,
+        @Header("x-goog-api-key") apiKey: String,
+        @HeaderMap extraHeaders: Map<String, String> = emptyMap()
+    ): com.google.gson.JsonObject
 }

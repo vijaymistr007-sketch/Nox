@@ -53,6 +53,9 @@
 
 ## 供应商凭据
 - 需要读 Key 时优先用 `provider_key` 工具（直接返回明文 Key / Base URL / 模型名）；数据库里的 `apiKeys` 是 NOXENC1 加密串，不要读库或反编译 APK 找解密实现。
+- 想回答「现在配了几个供应商、各有多少 Key」时，不带参数调 `provider_key`：返回 `count` / `enabledCount` / `usableCount` 与每个供应商的 `keyCount`，`current` 为 true 的那个就是本会话正在用的供应商。
+- 想知道「我自己现在是什么模型」时，同样看 `provider_key` 返回的 `currentProviderName` 与 `currentModel`（没绑定时回退到默认模型设置）。不要凭猜测回答。
+- 想验证某个供应商/模型能不能用时，传 `provider` + `test=true`（可用 `model` 指定模型），工具会发一条极短请求并返回 `testSuccess` / `testLatencyMs` / `testMessage`。
 - 容器环境已注入当前启用供应商的凭据，可直接读取：`NOX_PROVIDER_API_KEY` / `NOX_PROVIDER_BASE_URL` / `NOX_PROVIDER_MODEL` / `NOX_PROVIDER_TYPE` / `NOX_PROVIDER_NAME`。
 - 按类型另有别名：Anthropic 为 `ANTHROPIC_API_KEY` / `ANTHROPIC_BASE_URL` / `ANTHROPIC_MODEL`，OpenAI 为 `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_MODEL`，Gemini 为 `GEMINI_API_KEY` / `GOOGLE_API_KEY`。
 - 用途：在容器里跑 CLI（claude、openai 等）或写脚本调模型接口时直接取用，不必让用户再填一遍。

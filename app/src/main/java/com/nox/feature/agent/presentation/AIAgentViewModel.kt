@@ -203,7 +203,7 @@ class AIAgentViewModel @Inject constructor(
      */
     private val wakeLock by lazy {
         (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Nox:AgentWorkflow")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Aiwx:AgentWorkflow")
             .apply { setReferenceCounted(false) }
     }
 
@@ -260,7 +260,7 @@ class AIAgentViewModel @Inject constructor(
      *
      * 面板内容 = 本轮动作摘要 + 当前屏幕概况：只报「点了什么」不够，
      * 用户更想知道「现在停在哪、界面上有什么」。
-     * 只有在 Nox 不在前台时才弹——否则用户正盯着聊天页，凭空冒出一层窗口反而干扰。
+     * 只有在 Aiwx 不在前台时才弹——否则用户正盯着聊天页，凭空冒出一层窗口反而干扰。
      */
     private fun showPhoneResultOverlayIfNeeded() {
         val summary = phoneTaskTracker.consume() ?: return
@@ -2033,6 +2033,8 @@ class AIAgentViewModel @Inject constructor(
                 goalStatus = sessionDomain?.goalStatus,
                 reasoningEffort = sessionDomain?.reasoningEffort?.apiValue,
                 fastMode = sessionDomain?.fastMode ?: false,
+                providerId = sessionEntity?.providerId,
+                model = sessionEntity?.model,
                 agentDefinition = agentDefinition
             )
 

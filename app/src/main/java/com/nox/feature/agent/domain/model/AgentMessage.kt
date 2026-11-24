@@ -84,6 +84,12 @@ data class AgentContext(
     /** 当前会话是否为 OpenAI 请求启用 Fast 服务档位。 */
     val fastMode: Boolean = false,
     /**
+     * 本会话绑定的供应商 id 与模型名。工具（如 provider_key）用它回答「我现在用的是什么模型」；
+     * 为空表示会话未绑定，调用方回退到默认模型设置。
+     */
+    val providerId: String? = null,
+    val model: String? = null,
+    /**
      * 本会话绑定的自定义子代理定义；非空表示这是一个按定义运行的子代理会话，
      * 系统提示词与工具集都按其配置组装（见 [com.nox.feature.agent.domain.prompt.SystemPromptProvider]）。
      */

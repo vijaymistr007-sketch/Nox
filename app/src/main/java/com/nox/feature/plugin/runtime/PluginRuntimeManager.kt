@@ -306,6 +306,7 @@ class PluginRuntimeManager @Inject constructor(
             "host.webview.backbone" -> webviewBackbone(pluginId, params)
             "host.webview.screenshot" -> webviewScreenshot(pluginId, params)
             "host.webview.wait" -> webviewWait(pluginId, params)
+            "host.webview.waitFor" -> webviewWait(pluginId, params)
             "host.webview.scroll" -> webviewScroll(pluginId, params)
             "host.webview.console" -> webviewConsole(pluginId, params)
             "host.webview.back" -> webviewBack(pluginId, params)
@@ -441,17 +442,25 @@ class PluginRuntimeManager @Inject constructor(
 
     private fun optionalTabId(params: JsonObject): String? =
         (params["tabId"] as? JsonPrimitive)?.contentOrNull
+            ?: (params["session"] as? JsonPrimitive)?.contentOrNull
 
     private suspend fun webviewOpen(pluginId: String, params: JsonObject): JsonElement {
         requireWebview(pluginId)
         val url = (params["url"] as? JsonPrimitive)?.contentOrNull
-        val tabId = browserManager.newHiddenTab(webviewOwner(pluginId), url)
-        return buildJsonObject { put("tabId", tabId) }
+        val userAgent = (params["userAgent"] as? JsonPrimitive)?.contentOrNull
+        val cookies = (params["cookies"] as? JsonPrimitive)?.contentOrNull
+        val tabId = browserManager.newHiddenTab(webviewOwner(pluginId), url, userAgent, cookies)
+        // 同时返回 session 与 tabId：VantaGate 系插件用 session，本机新插件用 tabId。
+        return buildJsonObject {
+            put("session", tabId)
+            put("tabId", tabId)
+        }
     }
 
     private suspend fun webviewClose(pluginId: String, params: JsonObject): JsonElement {
         requireWebview(pluginId)
-        val tabId = PluginHostPaths.requireString(params, "tabId")
+        val tabId = optionalTabId(params)
+            ?: throw PluginProcessException("PARAM_MISSING", "missing parameter: tabId/session")
         val closed = browserManager.closeHiddenTab(tabId, webviewOwner(pluginId))
         return buildJsonObject { put("closed", closed) }
     }
@@ -481,9 +490,12 @@ class PluginRuntimeManager @Inject constructor(
 
     private suspend fun webviewEval(pluginId: String, params: JsonObject): JsonElement {
         requireWebview(pluginId)
-        val script = PluginHostPaths.requireString(params, "script")
+        val script = (params["js"] as? JsonPrimitive)?.contentOrNull
+            ?: PluginHostPaths.requireString(params, "script")
         val tabId = requireOwnedTab(pluginId, optionalTabId(params))
-        return JsonPrimitive(browserManager.evaluateJavaScript(script, tabId).orEmpty())
+        val raw = browserManager.evaluateJavaScript(script, tabId).orEmpty()
+        // VantaGate 系插件读 `{value}`；本机新插件可直接当字符串用。
+        return buildJsonObject { put("value", raw) }
     }
 
     private suspend fun webviewClick(pluginId: String, params: JsonObject): JsonElement {
@@ -557,7 +569,8 @@ class PluginRuntimeManager @Inject constructor(
 
     private suspend fun webviewWait(pluginId: String, params: JsonObject): JsonElement {
         requireWebview(pluginId)
-        val condition = PluginHostPaths.requireString(params, "condition")
+        val condition = (params["expr"] as? JsonPrimitive)?.contentOrNull
+            ?: PluginHostPaths.requireString(params, "condition")
         val timeoutMs = (params["timeoutMs"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull() ?: 10_000L
         val tabId = requireOwnedTab(pluginId, optionalTabId(params))
         return JsonPrimitive(browserManager.wait(condition, timeoutMs, tabId))

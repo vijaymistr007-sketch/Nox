@@ -961,17 +961,44 @@ class BrowserManager @Inject constructor(
      * 创建插件专用离屏标签：不进入用户可见标签列表，也不改变当前激活标签。
      *
      * 页面挂在 hiddenHost 上保持渲染管线激活，插件可通过 `host.webview.*` 驱动它。
+     * [userAgent] 与 [cookies] 在首次导航前写入，避免首屏就是登出态。
      */
-    suspend fun newHiddenTab(owner: String, url: String? = null): String = withContext(Dispatchers.Main) {
+    suspend fun newHiddenTab(
+        owner: String,
+        url: String? = null,
+        userAgent: String? = null,
+        cookies: String? = null
+    ): String = withContext(Dispatchers.Main) {
         if (tabs.count { !it.hidden } >= MAX_TABS) {
             throw IllegalStateException("已达到最大标签页数量限制 ($MAX_TABS)")
         }
         val id = "plugin-${tabSeq++}"
-        createTabInternal(id, url, hidden = true, owner = owner)
+        val tab = createTabInternal(id, null, hidden = true, owner = owner)
+        if (!userAgent.isNullOrBlank()) {
+            tab.webView.settings.userAgentString = userAgent
+        }
+        if (!cookies.isNullOrBlank() && !url.isNullOrBlank()) {
+            applyCookies(url, cookies)
+        }
         if (!url.isNullOrBlank()) {
             navigate(url, id)
         }
         id
+    }
+
+    /** 把 `a=1; b=2` 形式的 cookie 串写入 CookieManager（插件离屏标签专用）。 */
+    private fun applyCookies(url: String, cookieString: String) {
+        val manager = android.webkit.CookieManager.getInstance()
+        manager.setAcceptCookie(true)
+        cookieString.split(';').map { it.trim() }.filter { it.isNotEmpty() }.forEach { pair ->
+            val idx = pair.indexOf('=')
+            if (idx > 0) {
+                val name = pair.substring(0, idx).trim()
+                val value = pair.substring(idx + 1).trim()
+                if (name.isNotEmpty()) manager.setCookie(url, "$name=$value")
+            }
+        }
+        manager.flush()
     }
 
     /** 关闭插件自己的离屏标签；owner 不匹配或不是隐藏标签时返回 false。 */

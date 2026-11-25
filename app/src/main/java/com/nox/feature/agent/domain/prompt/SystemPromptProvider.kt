@@ -296,7 +296,8 @@ class SystemPromptProvider @Inject constructor(
             environmentContent,
             currentDate(),
             goal = renderGoalBlock(agentContext),
-            model = modelLine(agentContext)
+            model = modelLine(agentContext),
+            videoModel = videoModelLine(agentContext)
         )
 
         // 4. 压缩空清单展开留下的多余空行；稳定基线在前、动态内容集中在末尾片段，均利于 KV Cache。
@@ -330,7 +331,8 @@ class SystemPromptProvider @Inject constructor(
             environmentSource.build(ctx),
             currentDate(),
             goal = renderGoalBlock(ctx),
-            model = modelLine(ctx)
+            model = modelLine(ctx),
+            videoModel = videoModelLine(ctx)
         )
     }
 
@@ -367,7 +369,8 @@ class SystemPromptProvider @Inject constructor(
                 workspaceSource.build(agentContext),
                 environmentSource.build(agentContext),
                 currentDate(),
-                model = modelLine(agentContext)
+                model = modelLine(agentContext),
+                videoModel = videoModelLine(agentContext)
             )
         )
 
@@ -405,7 +408,8 @@ class SystemPromptProvider @Inject constructor(
                 environmentSource.build(agentContext),
                 currentDate(),
                 definition.name,
-                model = modelLine(agentContext)
+                model = modelLine(agentContext),
+                videoModel = videoModelLine(agentContext)
             )
         )
     }
@@ -424,7 +428,8 @@ class SystemPromptProvider @Inject constructor(
         date: String,
         subAgentName: String = "",
         goal: String? = null,
-        model: String? = null
+        model: String? = null,
+        videoModel: String? = null
     ): String {
         var out = text
         out = out.replace(SKILLS_VAR, skills.orEmpty())
@@ -440,6 +445,7 @@ class SystemPromptProvider @Inject constructor(
         out = out.replace(SUBAGENT_NAME_VAR, subAgentName)
         out = out.replace(GOAL_VAR, goal.orEmpty())
         out = out.replace(MODEL_VAR, model.orEmpty())
+        out = out.replace(VIDEO_MODEL_VAR, videoModel.orEmpty())
         return out
     }
 
@@ -454,6 +460,15 @@ class SystemPromptProvider @Inject constructor(
         ctx.providerName.isNullOrBlank() -> ctx.model
         else -> "${ctx.providerName} / ${ctx.model}"
     }
+
+    /**
+     * 「视频模型」展示行。
+     *
+     * 值由工作流每轮从「设置 → 默认模型 → 视频模型」读取并校验后回写；未配置时明确写「未配置」，
+     * 让模型知道该引导用户去设置页，而不是误判能力缺失或去翻数据库。
+     */
+    private fun videoModelLine(ctx: AgentContext): String =
+        ctx.videoGenModel?.takeIf { it.isNotBlank() } ?: "未配置"
 
     private fun currentDate(): String =
         java.time.ZonedDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd"))
@@ -519,6 +534,7 @@ class SystemPromptProvider @Inject constructor(
         const val ENVIRONMENT_VAR = "{{NOX_ENVIRONMENT}}"
         const val DATE_VAR = "{{NOX_DATE}}"
         const val MODEL_VAR = "{{NOX_MODEL}}"
+        const val VIDEO_MODEL_VAR = "{{NOX_VIDEO_MODEL}}"
         const val GOAL_VAR = "{{NOX_GOAL}}"
         /** goal 自主循环的注入块模板（prompts/agent/goal.md）；占位符换成目标文本。 */
         const val GOAL_FILE = "agent/goal.md"

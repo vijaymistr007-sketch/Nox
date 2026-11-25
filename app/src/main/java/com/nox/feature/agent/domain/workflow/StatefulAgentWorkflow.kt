@@ -50,6 +50,7 @@ import com.nox.feature.settings.data.repository.DefaultModelSettingsRepository
 import com.nox.feature.settings.data.repository.GeneralSettingsRepository
 import com.nox.feature.settings.data.repository.ProviderKeyRotator
 import com.nox.feature.settings.data.repository.TitleModelSettingsRepository
+import com.nox.feature.settings.data.repository.VideoGenModelSettingsRepository
 import com.nox.feature.settings.domain.model.AIProviderConfig
 import com.nox.feature.agent.domain.provider.AnthropicAdapter
 import com.nox.feature.agent.domain.provider.fixedTemperature
@@ -112,6 +113,7 @@ class StatefulAgentWorkflow @Inject constructor(
     private val modelMetadataService: ModelMetadataService,
     private val compactionModelSettingsRepository: CompactionModelSettingsRepository,
     private val titleModelSettingsRepository: TitleModelSettingsRepository,
+    private val videoGenModelSettingsRepository: VideoGenModelSettingsRepository,
     private val defaultModelSettingsRepository: DefaultModelSettingsRepository,
     private val generalSettingsRepository: GeneralSettingsRepository,
     private val sessionUseCase: SessionUseCase,
@@ -240,6 +242,21 @@ class StatefulAgentWorkflow @Inject constructor(
         if (config.effectiveModel.isBlank()) throw IllegalStateException("「${config.name}」未选择模型")
         return config
     }
+
+    /**
+     * 读取「设置 → 默认模型 → 视频模型」并校验可用性，返回 `供应商 / 模型` 展示值。
+     *
+     * 未配置、供应商被删/禁用/无 Key 时返回 null，提示词里会显示「未配置」，
+     * 模型据此引导用户去设置页，而不是自己猜或去翻数据库。
+     */
+    private suspend fun resolveVideoGenModelLine(): String? = runCatching {
+        val providerId = videoGenModelSettingsRepository.getVideoGenProviderId().trim()
+        val model = videoGenModelSettingsRepository.getVideoGenModel().trim()
+        if (providerId.isEmpty() || model.isEmpty()) return@runCatching null
+        val provider = aiProviderRepository.getProviderById(providerId) ?: return@runCatching null
+        if (!provider.isEnabled || !provider.hasUsableApiKey) return@runCatching null
+        "${provider.name} / $model"
+    }.getOrNull()
 
     /**
      * 解析当前生效的 provider 配置：优先用 session 绑定的 providerId/model，回退全局 active provider。
@@ -541,7 +558,8 @@ class StatefulAgentWorkflow @Inject constructor(
         currentContext = currentContext.copy(
             providerId = resolvedConfig.id,
             providerName = resolvedConfig.name,
-            model = resolvedConfig.effectiveModel
+            model = resolvedConfig.effectiveModel,
+            videoGenModel = resolveVideoGenModelLine()
         )
 
         // 提示词构建会读取技能/子代理/记忆等文件（远程模式经 SFTP），必须离开收集本工作流的线程（Main），

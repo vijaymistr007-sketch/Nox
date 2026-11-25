@@ -70,7 +70,8 @@ class GenerateVideoTool @Inject constructor(
     override val name = "generateVideo"
     override val description =
         "根据文本描述生成短视频并保存到工作区，聊天区可直接播放。走「提交任务 → 轮询 → 下载」三段式，" +
-            "异步生成耗时从几十秒到几分钟不等。使用「设置 → 默认模型 → 视频模型」配置的供应商与模型。"
+            "异步生成耗时从几十秒到几分钟不等。使用「设置 → 默认模型 → 视频模型」配置的供应商与模型，" +
+            "直接调用即可，无需先查询配置；未配置时工具会返回设置指引。"
     override val permissionPolicy = ToolPermissionPolicy.ASK
     override val capabilities = setOf(ToolCapability.NETWORK_WRITE, ToolCapability.WRITE_WORKSPACE)
     override val parameters = mapOf(

@@ -42,7 +42,9 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -82,7 +84,9 @@ import compose.icons.feathericons.Maximize2
 import compose.icons.feathericons.Menu
 import compose.icons.feathericons.Plus
 import compose.icons.feathericons.Settings
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -95,6 +99,8 @@ private val MEMORY_NODE_HEIGHT = 62.dp
 // 缩放范围对齐 Operit（0.2..5）：节点多时能缩到看清全图，放大时能看清单张卡片。
 private const val MEMORY_MIN_SCALE = 0.2f
 private const val MEMORY_MAX_SCALE = 5f
+/** 单次最多绘制的边数：记忆多时边可能上万条，全画会拖慢 Canvas。 */
+private const val MAX_RENDERED_EDGES = 800
 
 /**
  * 记忆图谱页（Operit 式）：多记忆空间、文件夹、节点图、混合检索、抽取设置。
@@ -302,12 +308,28 @@ internal fun MemoryLibraryScreen(
                 val nodeWpx = with(density) { MEMORY_NODE_WIDTH.toPx() }
                 val nodeHpx = with(density) { MEMORY_NODE_HEIGHT.toPx() }
 
-                val positions = remember(display, canvasW, canvasH, layoutSeed, nodeWpx, nodeHpx) {
-                    computeMemoryLayout(display, canvasW, canvasH, nodeWpx, nodeHpx)
+                val initialPositions = remember(display, canvasW, canvasH) {
+                    ringMemoryLayout(display, canvasW, canvasH)
+                }
+                val positions by produceState(
+                    initialValue = initialPositions,
+                    keys = *arrayOf(display, canvasW, canvasH, layoutSeed, nodeWpx, nodeHpx)
+                ) {
+                    // 先给环形初始布局（O(n)），保证进入页面立即有图可看；
+                    // 力导向是 O(n²)×迭代，节点多时在主线程算会卡死，必须放到 Default 线程。
+                    value = ringMemoryLayout(display, canvasW, canvasH)
+                    if (display.size > 1) {
+                        value = withContext(Dispatchers.Default) {
+                            computeMemoryLayout(display, canvasW, canvasH, nodeWpx, nodeHpx)
+                        }
+                    }
                 }
                 val visibleEdges = remember(edges, display) {
                     val ids = display.map { it.id }.toSet()
-                    edges.filter { it.sourceId in ids && it.targetId in ids }
+                    edges.asSequence()
+                        .filter { it.sourceId in ids && it.targetId in ids }
+                        .take(MAX_RENDERED_EDGES)
+                        .toList()
                 }
 
                 if (display.isEmpty()) {
@@ -360,16 +382,19 @@ internal fun MemoryLibraryScreen(
                             }
                             display.forEach { memory ->
                                 val p = positions[memory.id] ?: return@forEach
-                                MemoryNodeCard(
-                                    memory = memory,
-                                    modifier = Modifier.offset {
-                                        IntOffset(
-                                            (p.x - nodeWpx / 2f).roundToInt(),
-                                            (p.y - nodeHpx / 2f).roundToInt()
-                                        )
-                                    },
-                                    onClick = { editorTarget = memory }
-                                )
+                                // 按 id 做 key：记忆增删时只重组变化的节点，避免整张图按位置重建。
+                                key(memory.id) {
+                                    MemoryNodeCard(
+                                        memory = memory,
+                                        modifier = Modifier.offset {
+                                            IntOffset(
+                                                (p.x - nodeWpx / 2f).roundToInt(),
+                                                (p.y - nodeHpx / 2f).roundToInt()
+                                            )
+                                        },
+                                        onClick = { editorTarget = memory }
+                                    )
+                                }
                             }
                         }
 
@@ -886,6 +911,25 @@ private fun clampMemoryOffset(offset: Offset, scale: Float, width: Float, height
     )
 }
 
+/** 环形初始布局：O(n)，用于进入页面立即出图，也作为力导向的起点。 */
+private fun ringMemoryLayout(
+    entries: List<Memory>,
+    width: Float,
+    height: Float
+): Map<Long, Offset> {
+    if (entries.isEmpty() || width <= 0f || height <= 0f) return emptyMap()
+    val n = entries.size
+    val cx = width / 2f
+    val cy = height / 2f
+    val radius = min(width, height) * 0.34f
+    val pos = HashMap<Long, Offset>(n)
+    entries.forEachIndexed { i, entry ->
+        val angle = (2.0 * PI * i / n).toFloat()
+        pos[entry.id] = Offset(cx + radius * cos(angle), cy + radius * sin(angle))
+    }
+    return pos
+}
+
 /** 力导向 + 矩形碰撞分离，与知识库页同一套参数。 */
 private fun computeMemoryLayout(
     entries: List<Memory>,
@@ -898,18 +942,23 @@ private fun computeMemoryLayout(
     val n = entries.size
     val cx = width / 2f
     val cy = height / 2f
-    val radius = min(width, height) * 0.34f
     val nodeGap = nodeW * 0.08f
     val ids = entries.map { it.id }
-    val pos = HashMap<Long, Offset>(n)
-    entries.forEachIndexed { i, entry ->
-        val angle = (2.0 * PI * i / n).toFloat()
-        pos[entry.id] = Offset(cx + radius * cos(angle), cy + radius * sin(angle))
+    val pos = HashMap(ringMemoryLayout(entries, width, height))
+
+    // 迭代次数随节点数自适应：斥力与碰撞都是 O(n²)，节点多时降轮次，
+    // 否则 500 条记忆要算上千万次，即使放到后台线程也会拖慢出图。
+    val iterations = when {
+        n <= 80 -> 100
+        n <= 200 -> 60
+        n <= 400 -> 30
+        else -> 15
     }
+    val collisionPasses = if (n <= 200) 3 else 1
 
     // 参数对齐 Operit 的 GraphVisualizer：斥力 380000（原来 9000 太弱，节点挤成一团后
-    // 靠碰撞分离硬推开，所以铺满屏幕）、向心力 0.005、单轮位移上限 50、迭代 100。
-    repeat(100) {
+    // 靠碰撞分离硬推开，所以铺满屏幕）、向心力 0.005、单轮位移上限 50。
+    repeat(iterations) {
         val disp = HashMap<Long, Offset>(n)
         for (i in 0 until n) {
             for (j in i + 1 until n) {
@@ -938,7 +987,7 @@ private fun computeMemoryLayout(
             val capped = if (len > 50f) d / len * 50f else d
             pos[id] = p + capped
         }
-        repeat(3) {
+        repeat(collisionPasses) {
             for (i in 0 until n) {
                 for (j in i + 1 until n) {
                     val a = pos[ids[i]] ?: continue

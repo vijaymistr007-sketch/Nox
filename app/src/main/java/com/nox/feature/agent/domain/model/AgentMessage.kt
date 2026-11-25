@@ -95,6 +95,13 @@ data class AgentContext(
     /** 供应商显示名；与 [providerId]/[model] 一同由工作流回写，供提示词直接展示。 */
     val providerName: String? = null,
     /**
+     * 「设置 → 默认模型 → 视频模型」当前配置的展示值（`供应商 / 模型`）；null 表示未配置。
+     *
+     * 由工作流每轮读取 DataStore 后回写，供提示词直接告诉模型「视频模型已配置成什么」，
+     * 避免模型误判「没有视频模型」而拒绝调用 generateVideo。
+     */
+    val videoGenModel: String? = null,
+    /**
      * 本会话绑定的自定义子代理定义；非空表示这是一个按定义运行的子代理会话，
      * 系统提示词与工具集都按其配置组装（见 [com.nox.feature.agent.domain.prompt.SystemPromptProvider]）。
      */

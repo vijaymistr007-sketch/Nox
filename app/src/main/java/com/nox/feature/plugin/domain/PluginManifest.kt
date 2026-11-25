@@ -286,6 +286,14 @@ data class PluginOverlayRef(
 )
 
 /**
+ * `contributes.webview` 声明插件使用宿主托管的离屏 WebView 驱动网页（登录、填表、取结果）。
+ *
+ * WebView 挂在 Activity 内的 1x1 隐藏容器上（不是悬浮窗），页面不可见；
+ * 使用者需在插件详情中单独授权后，runtime 才能调 `host.webview.*`。
+ */
+data class PluginWebviewRef(val purpose: String)
+
+/**
  * 已通过结构校验的插件清单（`plugin.json`）。校验只证明格式合法，不代表可信：
  * 安装身份还取决于来源，清单里的 `id` / `publisher` 文本不是身份证明。
  */
@@ -310,6 +318,7 @@ data class PluginManifest(
     val providers: List<PluginProviderRef> = emptyList(),
     val shizuku: PluginShizukuRef? = null,
     val overlay: PluginOverlayRef? = null,
+    val webview: PluginWebviewRef? = null,
     val backup: PluginBackupRef? = null,
     val modelAccess: PluginModelAccessRef? = null,
     val configPage: String? = null,
@@ -320,7 +329,8 @@ data class PluginManifest(
     val contributionCount: Int
         get() = skills.size + agents.size + workspaceTools.size + uiEntries.size +
             tools.size + hooks.size + mcp.size + providers.size + (if (shizuku != null) 1 else 0) +
-            (if (overlay != null) 1 + overlay.surfaces.size else 0) + (if (backup != null) 1 else 0) +
+            (if (overlay != null) 1 + overlay.surfaces.size else 0) + (if (webview != null) 1 else 0) +
+            (if (backup != null) 1 else 0) +
             (if (modelAccess != null) 1 else 0) + (if (configPage != null) 1 else 0)
 }
 

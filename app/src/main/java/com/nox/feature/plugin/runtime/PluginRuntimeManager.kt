@@ -5,6 +5,7 @@ import com.nox.feature.agent.domain.container.CommandEngine
 import com.nox.feature.agent.domain.container.ContainerInstaller
 import com.nox.feature.agent.domain.container.ContainerProfile
 import com.nox.feature.agent.domain.container.LinuxContainerEngine
+import com.nox.feature.agent.domain.tool.browser.BrowserManager
 import com.nox.feature.plugin.domain.PluginHostException
 import com.nox.feature.plugin.domain.PluginHostPaths
 import com.nox.feature.plugin.domain.PluginManager
@@ -33,6 +34,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
@@ -62,6 +64,7 @@ class PluginRuntimeManager @Inject constructor(
     private val shizukuRunner: PluginShizukuRunner,
     private val tipManager: PluginTipManager,
     private val overlayManager: PluginOverlayManager,
+    private val browserManager: BrowserManager,
     private val chatService: PluginChatService,
     private val modelService: PluginModelService,
     private val secretStore: PluginSecretStore,
@@ -288,6 +291,26 @@ class PluginRuntimeManager @Inject constructor(
             "host.overlay.close" -> overlayClose(pluginId, params)
             "host.overlay.postMessage" -> overlayPostMessage(pluginId, params)
             "host.overlay.update" -> overlayUpdate(pluginId, params)
+            "host.webview.open" -> webviewOpen(pluginId, params)
+            "host.webview.close" -> webviewClose(pluginId, params)
+            "host.webview.list" -> webviewList(pluginId)
+            "host.webview.navigate" -> webviewNavigate(pluginId, params)
+            "host.webview.eval" -> webviewEval(pluginId, params)
+            "host.webview.click" -> webviewClick(pluginId, params)
+            "host.webview.fill" -> webviewFill(pluginId, params)
+            "host.webview.select" -> webviewSelect(pluginId, params)
+            "host.webview.hover" -> webviewHover(pluginId, params)
+            "host.webview.press" -> webviewPress(pluginId, params)
+            "host.webview.text" -> webviewText(pluginId, params)
+            "host.webview.html" -> webviewHtml(pluginId, params)
+            "host.webview.backbone" -> webviewBackbone(pluginId, params)
+            "host.webview.screenshot" -> webviewScreenshot(pluginId, params)
+            "host.webview.wait" -> webviewWait(pluginId, params)
+            "host.webview.scroll" -> webviewScroll(pluginId, params)
+            "host.webview.console" -> webviewConsole(pluginId, params)
+            "host.webview.back" -> webviewBack(pluginId, params)
+            "host.webview.forward" -> webviewForward(pluginId, params)
+            "host.webview.reload" -> webviewReload(pluginId, params)
             "host.tip" -> tip(pluginId, params)
             "host.terminal.run" -> terminalRun(pluginId, params)
             "host.terminal.poll" -> terminalPoll(pluginId, params)
@@ -389,6 +412,190 @@ class PluginRuntimeManager @Inject constructor(
         } catch (e: PluginShizukuException) {
             throw PluginProcessException(e.code, e.message.orEmpty())
         }
+    }
+
+    // ================= 离屏 WebView 桥（contributes.webview） =================
+
+    private fun webviewOwner(pluginId: String) = "plugin:$pluginId"
+
+    /** 只有清单声明了 `contributes.webview` 的插件才能使用离屏 WebView。 */
+    private fun requireWebview(pluginId: String) {
+        val declared = pluginManager.plugins.value
+            .firstOrNull { it.id == pluginId }?.content?.webview
+        if (declared == null) {
+            throw PluginProcessException("WEBVIEW_NOT_DECLARED", "插件未声明 contributes.webview")
+        }
+    }
+
+    /** 解析并校验 tabId 属于该插件；不传时取该插件的第一个离屏标签。 */
+    private fun requireOwnedTab(pluginId: String, tabId: String?): String {
+        val owner = webviewOwner(pluginId)
+        val tabs = browserManager.listHiddenTabs(owner)
+        val id = tabId?.takeIf { it.isNotBlank() } ?: tabs.firstOrNull()?.id
+            ?: throw PluginProcessException("WEBVIEW_TAB_MISSING", "没有打开的 WebView，请先调用 host.webview.open")
+        if (tabs.none { it.id == id }) {
+            throw PluginProcessException("WEBVIEW_TAB_FORBIDDEN", "标签不属于该插件")
+        }
+        return id
+    }
+
+    private fun optionalTabId(params: JsonObject): String? =
+        (params["tabId"] as? JsonPrimitive)?.contentOrNull
+
+    private suspend fun webviewOpen(pluginId: String, params: JsonObject): JsonElement {
+        requireWebview(pluginId)
+        val url = (params["url"] as? JsonPrimitive)?.contentOrNull
+        val tabId = browserManager.newHiddenTab(webviewOwner(pluginId), url)
+        return buildJsonObject { put("tabId", tabId) }
+    }
+
+    private suspend fun webviewClose(pluginId: String, params: JsonObject): JsonElement {
+        requireWebview(pluginId)
+        val tabId = PluginHostPaths.requireString(params, "tabId")
+        val closed = browserManager.closeHiddenTab(tabId, webviewOwner(pluginId))
+        return buildJsonObject { put("closed", closed) }
+    }
+
+    private fun webviewList(pluginId: String): JsonElement {
+        requireWebview(pluginId)
+        val tabs = browserManager.listHiddenTabs(webviewOwner(pluginId))
+        return buildJsonArray {
+            tabs.forEach { tab ->
+                add(buildJsonObject {
+                    put("tabId", tab.id)
+                    put("url", tab.url)
+                    put("title", tab.title)
+                    put("loading", tab.loading)
+                    put("error", tab.error)
+                })
+            }
+        }
+    }
+
+    private suspend fun webviewNavigate(pluginId: String, params: JsonObject): JsonElement {
+        requireWebview(pluginId)
+        val url = PluginHostPaths.requireString(params, "url")
+        val tabId = requireOwnedTab(pluginId, optionalTabId(params))
+        return JsonPrimitive(browserManager.navigate(url, tabId))
+    }
+
+    private suspend fun webviewEval(pluginId: String, params: JsonObject): JsonElement {
+        requireWebview(pluginId)
+        val script = PluginHostPaths.requireString(params, "script")
+        val tabId = requireOwnedTab(pluginId, optionalTabId(params))
+        return JsonPrimitive(browserManager.evaluateJavaScript(script, tabId).orEmpty())
+    }
+
+    private suspend fun webviewClick(pluginId: String, params: JsonObject): JsonElement {
+        requireWebview(pluginId)
+        val selector = PluginHostPaths.requireString(params, "selector")
+        val tabId = requireOwnedTab(pluginId, optionalTabId(params))
+        return JsonPrimitive(browserManager.clickElement(selector, tabId))
+    }
+
+    private suspend fun webviewFill(pluginId: String, params: JsonObject): JsonElement {
+        requireWebview(pluginId)
+        val selector = PluginHostPaths.requireString(params, "selector")
+        val value = PluginHostPaths.requireString(params, "value")
+        val tabId = requireOwnedTab(pluginId, optionalTabId(params))
+        return JsonPrimitive(browserManager.fillElement(selector, value, tabId))
+    }
+
+    private suspend fun webviewSelect(pluginId: String, params: JsonObject): JsonElement {
+        requireWebview(pluginId)
+        val selector = PluginHostPaths.requireString(params, "selector")
+        val value = PluginHostPaths.requireString(params, "value")
+        val tabId = requireOwnedTab(pluginId, optionalTabId(params))
+        return JsonPrimitive(browserManager.selectOption(selector, value, tabId))
+    }
+
+    private suspend fun webviewHover(pluginId: String, params: JsonObject): JsonElement {
+        requireWebview(pluginId)
+        val selector = PluginHostPaths.requireString(params, "selector")
+        val tabId = requireOwnedTab(pluginId, optionalTabId(params))
+        return JsonPrimitive(browserManager.hoverElement(selector, tabId))
+    }
+
+    private suspend fun webviewPress(pluginId: String, params: JsonObject): JsonElement {
+        requireWebview(pluginId)
+        val key = PluginHostPaths.requireString(params, "key")
+        val tabId = requireOwnedTab(pluginId, optionalTabId(params))
+        return JsonPrimitive(browserManager.pressKey(key, tabId))
+    }
+
+    private suspend fun webviewText(pluginId: String, params: JsonObject): JsonElement {
+        requireWebview(pluginId)
+        val selector = (params["selector"] as? JsonPrimitive)?.contentOrNull
+        val tabId = requireOwnedTab(pluginId, optionalTabId(params))
+        return JsonPrimitive(browserManager.getText(selector, tabId))
+    }
+
+    private suspend fun webviewHtml(pluginId: String, params: JsonObject): JsonElement {
+        requireWebview(pluginId)
+        val selector = (params["selector"] as? JsonPrimitive)?.contentOrNull
+        val tabId = requireOwnedTab(pluginId, optionalTabId(params))
+        return JsonPrimitive(browserManager.getHtml(selector, tabId))
+    }
+
+    private suspend fun webviewBackbone(pluginId: String, params: JsonObject): JsonElement {
+        requireWebview(pluginId)
+        val maxDepth = (params["maxDepth"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 15
+        val tabId = requireOwnedTab(pluginId, optionalTabId(params))
+        return JsonPrimitive(browserManager.getBackbone(maxDepth, tabId))
+    }
+
+    private suspend fun webviewScreenshot(pluginId: String, params: JsonObject): JsonElement {
+        requireWebview(pluginId)
+        val tabId = requireOwnedTab(pluginId, optionalTabId(params))
+        val image = browserManager.screenshot(tabId)
+            ?: throw PluginProcessException("WEBVIEW_SCREENSHOT_FAILED", "截图失败")
+        return buildJsonObject {
+            put("mimeType", image.mimeType)
+            put("base64", image.base64Data)
+        }
+    }
+
+    private suspend fun webviewWait(pluginId: String, params: JsonObject): JsonElement {
+        requireWebview(pluginId)
+        val condition = PluginHostPaths.requireString(params, "condition")
+        val timeoutMs = (params["timeoutMs"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull() ?: 10_000L
+        val tabId = requireOwnedTab(pluginId, optionalTabId(params))
+        return JsonPrimitive(browserManager.wait(condition, timeoutMs, tabId))
+    }
+
+    private suspend fun webviewScroll(pluginId: String, params: JsonObject): JsonElement {
+        requireWebview(pluginId)
+        val selector = (params["selector"] as? JsonPrimitive)?.contentOrNull
+        val x = (params["x"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
+        val y = (params["y"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
+        val tabId = requireOwnedTab(pluginId, optionalTabId(params))
+        return JsonPrimitive(browserManager.scroll(selector, x, y, tabId))
+    }
+
+    private suspend fun webviewConsole(pluginId: String, params: JsonObject): JsonElement {
+        requireWebview(pluginId)
+        val level = (params["level"] as? JsonPrimitive)?.contentOrNull
+        val clear = (params["clear"] as? JsonPrimitive)?.booleanOrNull ?: false
+        val tabId = requireOwnedTab(pluginId, optionalTabId(params))
+        return JsonPrimitive(browserManager.getConsoleLogs(level, clear, tabId))
+    }
+
+    private suspend fun webviewBack(pluginId: String, params: JsonObject): JsonElement {
+        requireWebview(pluginId)
+        val tabId = requireOwnedTab(pluginId, optionalTabId(params))
+        return JsonPrimitive(browserManager.goBack(tabId))
+    }
+
+    private suspend fun webviewForward(pluginId: String, params: JsonObject): JsonElement {
+        requireWebview(pluginId)
+        val tabId = requireOwnedTab(pluginId, optionalTabId(params))
+        return JsonPrimitive(browserManager.goForward(tabId))
+    }
+
+    private suspend fun webviewReload(pluginId: String, params: JsonObject): JsonElement {
+        requireWebview(pluginId)
+        val tabId = requireOwnedTab(pluginId, optionalTabId(params))
+        return JsonPrimitive(browserManager.reload(tabId))
     }
 
     private suspend fun overlayCreate(pluginId: String, params: JsonObject): JsonElement = try {

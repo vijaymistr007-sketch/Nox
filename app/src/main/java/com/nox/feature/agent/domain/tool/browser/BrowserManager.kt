@@ -207,7 +207,11 @@ class BrowserManager @Inject constructor(
         var pendingDialogResult: JsResult? = null,
         var dialogTimeout: Runnable? = null,
         val pendingJsCalls: ConcurrentHashMap<String, CompletableDeferred<String>> = ConcurrentHashMap(),
-        var loadDeferred: CompletableDeferred<Result<String>>? = null
+        var loadDeferred: CompletableDeferred<Result<String>>? = null,
+        /** 插件专用离屏标签：不进入用户可见标签列表，也不改变 activeTabId。 */
+        val hidden: Boolean = false,
+        /** 隐藏标签的归属（如 `plugin:<插件ID>`）；非空时只允许同一归属关闭。 */
+        val owner: String? = null
     ) {
         fun toState(): BrowserTabState = BrowserTabState(
             id = id,
@@ -499,7 +503,12 @@ class BrowserManager @Inject constructor(
         publishState()
     }
 
-    private fun createTabInternal(id: String, initialUrl: String?): TabHolder {
+    private fun createTabInternal(
+        id: String,
+        initialUrl: String?,
+        hidden: Boolean = false,
+        owner: String? = null
+    ): TabHolder {
         // WebView 依据其上下文主题的 isLightTheme 向网页报告 prefers-color-scheme，必须用专用主题构建；
         // context 基座用 MutableContextWrapper：只有面板可见（用户正在看浏览器）时才挂 Activity context，
         // 让 `<select>` 下拉等依赖 Activity 窗口的能力可用；离屏时退回 Application context，
@@ -508,12 +517,12 @@ class BrowserManager @Inject constructor(
         val themedContext = ContextThemeWrapper(contextWrapper, webViewThemeRes(nightMode))
         val wv = WebView(themedContext)
         configureWebView(wv, id)
-        val tab = TabHolder(id = id, webView = wv, themedContext = themedContext, contextWrapper = contextWrapper)
+        val tab = TabHolder(id = id, webView = wv, themedContext = themedContext, contextWrapper = contextWrapper, hidden = hidden, owner = owner)
         tabs.add(tab)
-        activeTabId = id
+        if (!hidden) activeTabId = id
 
-        // 若当前前端面板未打开，自动挂到 hiddenHost 激活 Chromium 渲染管线
-        if (containerView == null && hiddenHost != null) {
+        // 插件离屏标签一律挂 hiddenHost；普通标签在面板未打开时也挂 hiddenHost 激活渲染管线。
+        if (hidden || (containerView == null && hiddenHost != null)) {
             val density = appContext.resources.displayMetrics.density
             val width = (HEADLESS_WIDTH_DP * density).toInt().coerceAtLeast(1)
             val height = (HEADLESS_HEIGHT_DP * density).toInt().coerceAtLeast(1)
@@ -532,7 +541,7 @@ class BrowserManager @Inject constructor(
         val uiDialog = if (containerView != null && active?.pendingDialogResult != null) active.pendingDialog else null
         _state.update {
             it.copy(
-                tabs = tabs.map { t -> t.toState() },
+                tabs = tabs.filter { t -> !t.hidden }.map { t -> t.toState() },
                 activeTabId = activeTabId,
                 attached = containerView != null,
                 nightMode = nightMode,
@@ -934,18 +943,60 @@ class BrowserManager @Inject constructor(
         tab.consoleLogs.clear()
         tabs.remove(tab)
 
-        if (tabs.isEmpty()) {
-            // 所有标签都被关闭，自动重置为一个新的空白标签页
+        if (tabs.none { !it.hidden }) {
+            // 所有可见标签都被关闭，自动重置为一个新的空白标签页（插件离屏标签不算）
             createTabInternal("tab-${tabSeq++}", null)
         } else if (activeTabId == tabId) {
-            val newIndex = (index - 1).coerceAtLeast(0)
-            activeTabId = tabs[newIndex].id
+            val visible = tabs.filter { !it.hidden }
+            val newIndex = (index - 1).coerceAtLeast(0).coerceAtMost(visible.lastIndex)
+            activeTabId = visible[newIndex].id
         }
 
         updateContainerView()
         publishState()
         true
     }
+
+    /**
+     * 创建插件专用离屏标签：不进入用户可见标签列表，也不改变当前激活标签。
+     *
+     * 页面挂在 hiddenHost 上保持渲染管线激活，插件可通过 `host.webview.*` 驱动它。
+     */
+    suspend fun newHiddenTab(owner: String, url: String? = null): String = withContext(Dispatchers.Main) {
+        if (tabs.count { !it.hidden } >= MAX_TABS) {
+            throw IllegalStateException("已达到最大标签页数量限制 ($MAX_TABS)")
+        }
+        val id = "plugin-${tabSeq++}"
+        createTabInternal(id, url, hidden = true, owner = owner)
+        if (!url.isNullOrBlank()) {
+            navigate(url, id)
+        }
+        id
+    }
+
+    /** 关闭插件自己的离屏标签；owner 不匹配或不是隐藏标签时返回 false。 */
+    suspend fun closeHiddenTab(tabId: String, owner: String): Boolean = withContext(Dispatchers.Main) {
+        val tab = findTab(tabId) ?: return@withContext false
+        if (!tab.hidden || tab.owner != owner) return@withContext false
+        tab.webView.apply {
+            stopLoading()
+            removeJavascriptInterface("__browserBridge__")
+            destroy()
+        }
+        tab.loadDeferred?.cancel()
+        tab.pendingJsCalls.values.forEach { it.cancel() }
+        tab.dialogTimeout?.let { mainHandler.removeCallbacks(it) }
+        tab.pendingDialogResult?.cancel()
+        tab.consoleLogs.clear()
+        tabs.remove(tab)
+        updateContainerView()
+        publishState()
+        true
+    }
+
+    /** 列出某归属的离屏标签。 */
+    fun listHiddenTabs(owner: String): List<BrowserTabState> =
+        tabs.filter { it.hidden && it.owner == owner }.map { it.toState() }
 
     suspend fun selectTab(tabId: String): Boolean = withContext(Dispatchers.Main) {
         if (findTab(tabId) == null) return@withContext false

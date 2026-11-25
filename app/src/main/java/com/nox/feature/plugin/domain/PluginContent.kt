@@ -187,6 +187,12 @@ data class PluginOverlayDefinition(
     val surfaces: List<PluginOverlaySurface>
 )
 
+/** 插件声明的离屏 WebView 使用权限（宿主托管，页面不可见）。 */
+data class PluginWebviewDefinition(
+    val pluginId: String,
+    val purpose: String
+)
+
 data class PluginContent(
     val icon: PluginIcon? = null,
     val skills: List<PluginSkill> = emptyList(),
@@ -200,6 +206,7 @@ data class PluginContent(
     val providers: List<PluginProviderDefinition> = emptyList(),
     val shizuku: PluginShizukuDefinition? = null,
     val overlay: PluginOverlayDefinition? = null,
+    val webview: PluginWebviewDefinition? = null,
     val backup: PluginBackupDefinition? = null,
     val modelAccess: PluginModelAccessDefinition? = null,
     val configPage: PluginPage? = null
@@ -287,6 +294,9 @@ object PluginContentLoader {
                 null
             }
         }
+        val webview = manifest.webview?.let {
+            PluginWebviewDefinition(pluginId = manifest.id, purpose = it.purpose)
+        }
         return if (errors.isEmpty()) {
             ContentLoadResult.Ok(
                 PluginContent(
@@ -302,6 +312,7 @@ object PluginContentLoader {
                     providers = providers,
                     shizuku = shizuku,
                     overlay = overlay,
+                    webview = webview,
                     backup = backup,
                     modelAccess = modelAccess,
                     configPage = configPage

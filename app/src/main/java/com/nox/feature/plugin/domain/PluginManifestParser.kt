@@ -55,6 +55,7 @@ object PluginManifestParser {
     private val WORKSPACE_TOOL_KEYS = setOf("id", "title", "description", "icon", "category", "pageFile")
     private val PROVIDER_KEYS = setOf("id", "name", "description", "format", "baseUrl")
     private val SHIZUKU_KEYS = setOf("purpose")
+    private val WEBVIEW_KEYS = setOf("purpose")
     private val BACKUP_KEYS = setOf("purpose")
     private val MODEL_ACCESS_KEYS = setOf("purpose")
     private val OVERLAY_KEYS = setOf("purpose", "surfaces")
@@ -161,6 +162,7 @@ object PluginManifestParser {
                     providers = contributes.providers,
                     shizuku = contributes.shizuku,
                     overlay = contributes.overlay,
+                    webview = contributes.webview,
                     backup = contributes.backup,
                     modelAccess = contributes.modelAccess,
                     configPage = contributes.configPage ?: readConfigPage(obj["configPage"], "configPage"),
@@ -400,6 +402,7 @@ object PluginManifestParser {
             val providers: List<PluginProviderRef>,
             val shizuku: PluginShizukuRef?,
             val overlay: PluginOverlayRef?,
+            val webview: PluginWebviewRef?,
             val backup: PluginBackupRef?,
             val modelAccess: PluginModelAccessRef?,
             val configPage: String?
@@ -412,7 +415,7 @@ object PluginManifestParser {
             contributes.keys.filter {
                 it != "skills" && it != "agents" && it != "workspaceTools" && it != "uiEntries" &&
                     it != "tools" && it != "hooks" && it != "mcp" && it != "providers" &&
-                    it != "shizuku" && it != "overlay" && it != "backup" && it != "modelAccess" &&
+                    it != "shizuku" && it != "overlay" && it != "webview" && it != "backup" && it != "modelAccess" &&
                     it != "configPage"
             }.forEach {
                 err(PluginErrorCode.UNSUPPORTED_CONTRIBUTION, it)
@@ -438,6 +441,11 @@ object PluginManifestParser {
             val overlay = readOverlay(contributes["overlay"], "contributes.overlay")
                 ?: run {
                     if (contributes["overlay"] != null) ok = false
+                    null
+                }
+            val webview = readWebview(contributes["webview"], "contributes.webview")
+                ?: run {
+                    if (contributes["webview"] != null) ok = false
                     null
                 }
             val backup = readBackup(contributes["backup"], "contributes.backup")
@@ -467,14 +475,14 @@ object PluginManifestParser {
             val configPage = readConfigPage(contributes["configPage"], "contributes.configPage")
             if (ok && skills.isEmpty() && agents.isEmpty() && workspaceTools.isEmpty() && uiEntries.isEmpty() &&
                 tools.isEmpty() && hooks.isEmpty() && mcp.isEmpty() && providers.isEmpty() &&
-                shizuku == null && overlay == null && backup == null && modelAccess == null && configPage == null
+                shizuku == null && overlay == null && webview == null && backup == null && modelAccess == null && configPage == null
             ) {
                 invalid("contributes")
                 ok = false
             }
             return if (ok) Contributes(
                 skills, agents, workspaceTools, uiEntries, tools, hooks, mcp, providers,
-                shizuku, overlay, backup, modelAccess, configPage
+                shizuku, overlay, webview, backup, modelAccess, configPage
             ) else null
         }
 
@@ -677,6 +685,21 @@ object PluginManifestParser {
                 return null
             }
             return PluginShizukuRef(purpose)
+        }
+
+        /** 缺省表示不使用离屏 WebView；声明只需给出用途。 */
+        private fun readWebview(raw: JsonElement?, path: String): PluginWebviewRef? {
+            if (raw == null) return null
+            val obj = raw as? JsonObject ?: return null.also { invalid(path) }
+            obj.keys.filter { it !in WEBVIEW_KEYS }.forEach {
+                err(PluginErrorCode.UNSUPPORTED_FIELD, "$path.$it")
+            }
+            val purpose = obj["purpose"]?.stringOrNull()?.trim()
+            if (purpose.isNullOrEmpty() || purpose.length > MAX_SHIZUKU_PURPOSE) {
+                invalid("$path.purpose")
+                return null
+            }
+            return PluginWebviewRef(purpose)
         }
 
         /** 缺省表示不接收备份事件；声明只需给出用途，展示在使用者授权界面。 */

@@ -115,6 +115,7 @@ import com.nox.feature.settings.data.repository.DefaultModelSettingsRepository
 import com.nox.feature.settings.data.repository.GeneralSettingsRepository
 import com.nox.feature.settings.data.repository.ProviderKeyRotator
 import com.nox.feature.settings.data.repository.TitleModelSettingsRepository
+import com.nox.feature.settings.data.repository.VideoGenModelSettingsRepository
 import com.nox.feature.workspace.data.local.dao.RemoteConnectionDao
 import com.nox.feature.workspace.data.repository.WorkspaceRepository
 
@@ -493,6 +494,7 @@ object AgentModule {
         modelMetadataService: ModelMetadataService,
         compactionModelSettingsRepository: CompactionModelSettingsRepository,
         titleModelSettingsRepository: TitleModelSettingsRepository,
+        videoGenModelSettingsRepository: VideoGenModelSettingsRepository,
         defaultModelSettingsRepository: DefaultModelSettingsRepository,
         generalSettingsRepository: GeneralSettingsRepository,
         sessionUseCase: SessionUseCase,
@@ -521,6 +523,7 @@ object AgentModule {
             modelMetadataService,
             compactionModelSettingsRepository,
             titleModelSettingsRepository,
+            videoGenModelSettingsRepository,
             defaultModelSettingsRepository,
             generalSettingsRepository,
             sessionUseCase,

@@ -946,15 +946,19 @@ private fun computeMemoryLayout(
     val ids = entries.map { it.id }
     val pos = HashMap(ringMemoryLayout(entries, width, height))
 
-    // 迭代次数随节点数自适应：斥力与碰撞都是 O(n²)，节点多时降轮次，
-    // 否则 500 条记忆要算上千万次，即使放到后台线程也会拖慢出图。
+    // 迭代与碰撞轮次：布局在后台线程算，不必为性能牺牲分离度。
+    // 上一版把 n>400 降到 15 轮/1 轮碰撞，结果卡片大面积重叠；这里恢复足够轮次，
+    // 只在节点极多时小幅降档（n=1000 约 5000 万次运算，后台 3-5 秒可接受）。
     val iterations = when {
-        n <= 80 -> 100
-        n <= 200 -> 60
-        n <= 400 -> 30
-        else -> 15
+        n <= 800 -> 100
+        n <= 1500 -> 60
+        else -> 40
     }
-    val collisionPasses = if (n <= 200) 3 else 1
+    val collisionPasses = when {
+        n <= 500 -> 3
+        n <= 1500 -> 1
+        else -> 1
+    }
 
     // 参数对齐 Operit 的 GraphVisualizer：斥力 380000（原来 9000 太弱，节点挤成一团后
     // 靠碰撞分离硬推开，所以铺满屏幕）、向心力 0.005、单轮位移上限 50。
@@ -988,29 +992,53 @@ private fun computeMemoryLayout(
             pos[id] = p + capped
         }
         repeat(collisionPasses) {
-            for (i in 0 until n) {
-                for (j in i + 1 until n) {
-                    val a = pos[ids[i]] ?: continue
-                    val b = pos[ids[j]] ?: continue
-                    val dx = a.x - b.x
-                    val dy = a.y - b.y
-                    val overlapX = nodeW + nodeGap - abs(dx)
-                    val overlapY = nodeH + nodeGap - abs(dy)
-                    if (overlapX <= 0f || overlapY <= 0f) continue
-                    if (overlapX < overlapY) {
-                        val push = overlapX / 2f + 0.5f
-                        val sx = if (dx >= 0f) 1f else -1f
-                        pos[ids[i]] = a + Offset(sx * push, 0f)
-                        pos[ids[j]] = b - Offset(sx * push, 0f)
-                    } else {
-                        val push = overlapY / 2f + 0.5f
-                        val sy = if (dy >= 0f) 1f else -1f
-                        pos[ids[i]] = a + Offset(0f, sy * push)
-                        pos[ids[j]] = b - Offset(0f, sy * push)
-                    }
+            separateOverlaps(pos, ids, nodeW, nodeH, nodeGap, maxPasses = 1)
+        }
+    }
+    // 力导向结束后再单独收敛碰撞：斥力会把节点推回重叠区，只靠每轮 3 次不够。
+    separateOverlaps(pos, ids, nodeW, nodeH, nodeGap, maxPasses = 30)
+    return pos
+}
+
+/**
+ * 矩形碰撞分离：把重叠的卡片沿重叠较小的轴推开，直到不再重叠或达到轮次上限。
+ *
+ * 返回前会一直跑到某一轮没有任何重叠为止，避免卡片叠在一起。
+ */
+private fun separateOverlaps(
+    pos: HashMap<Long, Offset>,
+    ids: List<Long>,
+    nodeW: Float,
+    nodeH: Float,
+    nodeGap: Float,
+    maxPasses: Int
+) {
+    val n = ids.size
+    repeat(maxPasses) {
+        var moved = false
+        for (i in 0 until n) {
+            for (j in i + 1 until n) {
+                val a = pos[ids[i]] ?: continue
+                val b = pos[ids[j]] ?: continue
+                val dx = a.x - b.x
+                val dy = a.y - b.y
+                val overlapX = nodeW + nodeGap - abs(dx)
+                val overlapY = nodeH + nodeGap - abs(dy)
+                if (overlapX <= 0f || overlapY <= 0f) continue
+                moved = true
+                if (overlapX < overlapY) {
+                    val push = overlapX / 2f + 0.5f
+                    val sx = if (dx >= 0f) 1f else -1f
+                    pos[ids[i]] = a + Offset(sx * push, 0f)
+                    pos[ids[j]] = b - Offset(sx * push, 0f)
+                } else {
+                    val push = overlapY / 2f + 0.5f
+                    val sy = if (dy >= 0f) 1f else -1f
+                    pos[ids[i]] = a + Offset(0f, sy * push)
+                    pos[ids[j]] = b - Offset(0f, sy * push)
                 }
             }
         }
+        if (!moved) return
     }
-    return pos
 }

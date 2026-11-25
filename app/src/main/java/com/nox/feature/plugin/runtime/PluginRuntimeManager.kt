@@ -569,11 +569,20 @@ class PluginRuntimeManager @Inject constructor(
 
     private suspend fun webviewWait(pluginId: String, params: JsonObject): JsonElement {
         requireWebview(pluginId)
-        val condition = (params["expr"] as? JsonPrimitive)?.contentOrNull
-            ?: PluginHostPaths.requireString(params, "condition")
-        val timeoutMs = (params["timeoutMs"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull() ?: 10_000L
         val tabId = requireOwnedTab(pluginId, optionalTabId(params))
-        return JsonPrimitive(browserManager.wait(condition, timeoutMs, tabId))
+        val timeoutMs = (params["timeoutMs"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull() ?: 10_000L
+        val expr = (params["expr"] as? JsonPrimitive)?.contentOrNull
+        val ok = if (expr != null) {
+            browserManager.waitForExpression(expr, timeoutMs, tabId)
+        } else {
+            val condition = PluginHostPaths.requireString(params, "condition")
+            browserManager.wait(condition, timeoutMs, tabId)
+        }
+        // VantaGate 系插件靠异常判断超时，不能只返回 false。
+        if (!ok) {
+            throw PluginProcessException("WEBVIEW_WAIT_TIMEOUT", "等待条件超时（${timeoutMs}ms）")
+        }
+        return JsonPrimitive(true)
     }
 
     private suspend fun webviewScroll(pluginId: String, params: JsonObject): JsonElement {

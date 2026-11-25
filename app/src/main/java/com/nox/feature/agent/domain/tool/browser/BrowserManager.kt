@@ -1672,6 +1672,13 @@ class BrowserManager @Inject constructor(
         }
     }
 
+    /** 等待任意 JS 表达式返回真值（插件 WebView 桥用；与 [wait] 的选择器/文本语法区分）。 */
+    suspend fun waitForExpression(expr: String, timeoutMs: Long = 10_000, tabId: String? = null): Boolean =
+        withContext(Dispatchers.Main) {
+            val tab = resolveTab(tabId)
+            waitForCondition(tab, "return ($expr);", timeoutMs)
+        }
+
     private suspend fun waitForCondition(tab: TabHolder, checkJs: String, timeoutMs: Long): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
         val wrapped = "(function(){try{$checkJs}catch(e){return false}})()"

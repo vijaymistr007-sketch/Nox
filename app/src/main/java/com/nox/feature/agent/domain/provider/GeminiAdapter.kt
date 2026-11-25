@@ -173,7 +173,10 @@ class GeminiAdapter @Inject constructor(
         // candidatesTokenCount 不含思考 token，而思考按输出价计费，故两者相加才是真实输出量。
         val outputTokens = (usageMetadata?.get("candidatesTokenCount")?.takeIf { !it.isJsonNull }?.asInt ?: 0) +
             (usageMetadata?.get("thoughtsTokenCount")?.takeIf { !it.isJsonNull }?.asInt ?: 0)
-        val cachedInputTokens = usageMetadata?.get("cachedContentTokenCount")?.takeIf { !it.isJsonNull }?.asInt ?: 0
+        // Gemini 官方是 camelCase；部分代理会转成 snake_case，两种都认。
+        val cachedInputTokens = usageMetadata?.get("cachedContentTokenCount")?.takeIf { !it.isJsonNull }?.asInt
+            ?: usageMetadata?.get("cached_content_token_count")?.takeIf { !it.isJsonNull }?.asInt
+            ?: 0
 
         // 响应结构损坏（解析过程抛异常）且没有可展示的正文/原因：返回明确的中止结果而非崩溃，
         // stopReason=failed 命中 isAborted，上层会展示错误文案。
@@ -268,7 +271,9 @@ class GeminiAdapter @Inject constructor(
                                     if (candidateTokens != null || thoughtTokens != null) {
                                         streamOutputTokens = (candidateTokens ?: 0) + (thoughtTokens ?: 0)
                                     }
-                                    streamCachedInputTokens = um.get("cachedContentTokenCount")?.takeIf { !it.isJsonNull }?.asInt ?: streamCachedInputTokens
+                                    streamCachedInputTokens = um.get("cachedContentTokenCount")?.takeIf { !it.isJsonNull }?.asInt
+                                        ?: um.get("cached_content_token_count")?.takeIf { !it.isJsonNull }?.asInt
+                                        ?: streamCachedInputTokens
                                 }
                                 val chunkCandidates = obj.getAsJsonArray("candidates")
                                 chunkCandidates?.firstOrNull()?.asJsonObject?.let { candidate ->

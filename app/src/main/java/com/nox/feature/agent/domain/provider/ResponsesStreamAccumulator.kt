@@ -114,8 +114,12 @@ internal fun parseResponsesUsage(usage: JsonObject?): ResponsesUsage {
     return ResponsesUsage(
         inputTokens = usage.int("input_tokens"),
         outputTokens = usage.int("output_tokens"),
-        cachedInputTokens = usage.obj("input_tokens_details")?.int("cached_tokens") ?: 0,
-        cacheCreationTokens = usage.obj("input_tokens_details")?.int("cache_write_tokens") ?: 0
+        cachedInputTokens = usage.obj("input_tokens_details")?.intOrNull("cached_tokens")
+            ?: usage.intOrNull("cached_tokens")
+            ?: 0,
+        cacheCreationTokens = usage.obj("input_tokens_details")?.intOrNull("cache_write_tokens")
+            ?: usage.intOrNull("cache_write_tokens")
+            ?: 0
     )
 }
 
@@ -333,6 +337,10 @@ private fun JsonObject.str(name: String): String? =
 
 private fun JsonObject.int(name: String): Int =
     get(name)?.takeIf { !it.isJsonNull && it.isJsonPrimitive }?.asInt ?: 0
+
+/** 与 [int] 相同，但字段缺失/非数字时返回 null，供多字段兜底链使用。 */
+private fun JsonObject.intOrNull(name: String): Int? =
+    get(name)?.takeIf { !it.isJsonNull && it.isJsonPrimitive }?.asInt
 
 // 下面两个取代 Gson 自带的 getAsJsonArray / getAsJsonObject：它们直接强转，遇到 null
 // （如 reasoning item 的 `content: null`、failed 事件里缺失的 `output`）会抛 ClassCastException。

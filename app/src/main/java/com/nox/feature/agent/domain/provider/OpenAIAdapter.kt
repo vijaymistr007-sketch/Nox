@@ -180,7 +180,7 @@ class OpenAIAdapter @Inject constructor(
             ?: message?.reasoning?.takeIf { it.isNotEmpty() }
         val usage = response.usage
 
-        return AIResponse(content = content, toolCalls = toolCalls, stopReason = finishReason, reasoning = reasoning, inputTokens = usage?.prompt_tokens ?: 0, outputTokens = usage?.completion_tokens ?: 0, cachedInputTokens = usage?.prompt_tokens_details?.cached_tokens ?: 0, cacheCreationTokens = usage?.prompt_tokens_details?.cache_write_tokens ?: 0, images = images)
+        return AIResponse(content = content, toolCalls = toolCalls, stopReason = finishReason, reasoning = reasoning, inputTokens = usage?.prompt_tokens ?: 0, outputTokens = usage?.completion_tokens ?: 0, cachedInputTokens = usage?.prompt_tokens_details?.cached_tokens ?: usage?.cached_tokens ?: usage?.prompt_cache_hit_tokens ?: usage?.cache_read_input_tokens ?: 0, cacheCreationTokens = usage?.prompt_tokens_details?.cache_write_tokens ?: usage?.cache_write_tokens ?: 0, images = images)
     }
 
     /**
@@ -453,8 +453,17 @@ class OpenAIAdapter @Inject constructor(
                             obj.get("usage")?.takeIf { it.isJsonObject }?.asJsonObject?.let { u ->
                                 streamInputTokens = u.get("prompt_tokens")?.takeIf { !it.isJsonNull }?.asInt ?: streamInputTokens
                                 streamOutputTokens = u.get("completion_tokens")?.takeIf { !it.isJsonNull }?.asInt ?: streamOutputTokens
-                                streamCachedInputTokens = u.getAsJsonObject("prompt_tokens_details")?.get("cached_tokens")?.takeIf { !it.isJsonNull }?.asInt ?: streamCachedInputTokens
-                                streamCacheCreationTokens = u.getAsJsonObject("prompt_tokens_details")?.get("cache_write_tokens")?.takeIf { !it.isJsonNull }?.asInt ?: streamCacheCreationTokens
+                                // 缓存字段各家不一：OpenAI 嵌在 prompt_tokens_details，Moonshot 用顶层 cached_tokens，
+                                // DeepSeek 用 prompt_cache_hit_tokens，部分网关沿用 Anthropic 的 cache_read_input_tokens。
+                                val details = u.get("prompt_tokens_details")?.takeIf { it.isJsonObject }?.asJsonObject
+                                streamCachedInputTokens = details?.get("cached_tokens")?.takeIf { !it.isJsonNull }?.asInt
+                                    ?: u.get("cached_tokens")?.takeIf { !it.isJsonNull }?.asInt
+                                    ?: u.get("prompt_cache_hit_tokens")?.takeIf { !it.isJsonNull }?.asInt
+                                    ?: u.get("cache_read_input_tokens")?.takeIf { !it.isJsonNull }?.asInt
+                                    ?: streamCachedInputTokens
+                                streamCacheCreationTokens = details?.get("cache_write_tokens")?.takeIf { !it.isJsonNull }?.asInt
+                                    ?: u.get("cache_write_tokens")?.takeIf { !it.isJsonNull }?.asInt
+                                    ?: streamCacheCreationTokens
                             }
                             val choice = obj.getAsJsonArray("choices")?.firstOrNull()?.asJsonObject ?: continue
                             val delta = choice.getAsJsonObject("delta") ?: continue

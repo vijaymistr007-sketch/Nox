@@ -92,7 +92,17 @@ data class Usage(
     val prompt_tokens: Int,
     val completion_tokens: Int,
     val total_tokens: Int,
-    val prompt_tokens_details: PromptTokensDetails? = null
+    val prompt_tokens_details: PromptTokensDetails? = null,
+    /**
+     * 部分兼容网关把缓存命中直接放在 usage 顶层（如 Moonshot/Kimi 的 `cached_tokens`），
+     * 或沿用 DeepSeek 的 `prompt_cache_hit_tokens`、Anthropic 风格的 `cache_read_input_tokens`。
+     * 这些字段只在对应网关出现，Gson 对缺失字段保持 null。
+     */
+    val cached_tokens: Int? = null,
+    val prompt_cache_hit_tokens: Int? = null,
+    val cache_read_input_tokens: Int? = null,
+    /** 顶层缓存写入量（部分网关不嵌在 prompt_tokens_details 里）。 */
+    val cache_write_tokens: Int? = null
 )
 
 /**

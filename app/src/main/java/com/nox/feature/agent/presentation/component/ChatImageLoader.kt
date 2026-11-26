@@ -2,7 +2,10 @@ package com.nox.feature.agent.presentation.component
 
 import android.content.Context
 
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
+import com.nox.core.ui.AnimatedImages
+import com.nox.core.ui.DrawablePainter
 import com.nox.core.ui.ImageSource
 import com.nox.core.ui.ImageViewerRequest
 import com.nox.core.ui.decodeSampledBitmap
@@ -17,17 +20,19 @@ import kotlinx.coroutines.withContext
 private const val TAG = "ChatImageLoader"
 
 /**
- * 聊天区图片加载器：把 [ImageSource] 落成位图交给全屏查看器。全项目只有这一份解码策略。
+ * 聊天区图片加载器：把 [ImageSource] 落成 Painter 交给全屏查看器。全项目只有这一份解码策略。
  *
  * [ImageSource.ContainerPath] 经 [FileAccessProvider.copyToLocal] 落到宿主文件 —— 本地 PRoot 模式
  * 只是路径映射、不产生拷贝；远程 SSH 模式会把文件 base64 拉回来写进临时文件。
+ *
+ * GIF 走 [AnimatedImages] 解成动画 Drawable，其它图继续采样解码为 Bitmap。
  */
 internal fun chatImageLoader(
     context: Context,
     fileAccess: FileAccessProvider,
     maxEdge: Int,
     maxPixels: Long
-): suspend (ImageSource) -> ImageBitmap? = { source ->
+): suspend (ImageSource) -> Painter? = { source ->
     withContext(Dispatchers.IO) {
         try {
             when (source) {
@@ -39,9 +44,11 @@ internal fun chatImageLoader(
 
                 is ImageSource.Base64 ->
                     decodeSampledBitmap(Base64.getDecoder().decode(source.data), maxEdge, maxPixels)
+                        ?.let { BitmapPainter(it) }
 
                 is ImageSource.RemoteUrl ->
                     RemoteImageCache.decode(context, source.url, maxEdge, maxPixels)
+                        ?.let { BitmapPainter(it) }
             }
         } catch (e: Exception) {
             FileLogger.w(TAG, "图片加载失败: $source", e)
@@ -50,9 +57,10 @@ internal fun chatImageLoader(
     }
 }
 
-private fun decodeExistingFile(file: File, maxEdge: Int, maxPixels: Long): ImageBitmap? {
+private fun decodeExistingFile(file: File, maxEdge: Int, maxPixels: Long): Painter? {
     if (!file.isFile || file.length() <= 0L) return null
-    return decodeSampledBitmap(file.absolutePath, maxEdge, maxPixels)
+    AnimatedImages.decode(file.absolutePath)?.let { return DrawablePainter(it) }
+    return decodeSampledBitmap(file.absolutePath, maxEdge, maxPixels)?.let { BitmapPainter(it) }
 }
 
 /**

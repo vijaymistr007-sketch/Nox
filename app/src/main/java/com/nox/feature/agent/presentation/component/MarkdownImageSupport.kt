@@ -18,6 +18,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nox.R
+import com.nox.core.ui.AnimatedImages
+import com.nox.core.ui.DrawablePainter
 import com.nox.core.ui.LocalImageViewer
 import com.nox.core.ui.MARKDOWN_MAX_EDGE
 import com.nox.core.ui.MARKDOWN_MAX_PIXELS
@@ -90,6 +92,8 @@ internal class MarkdownImageTransformer(
         return try {
             val file = fileAccess.copyToLocal(url)
             if (!file.isFile || file.length() <= 0L) return null
+            // GIF 走动画解码（不采样，保留帧数据）；其它图继续采样解码。
+            AnimatedImages.decode(file.absolutePath)?.let { return DrawablePainter(it) }
             decodeSampledBitmap(file.absolutePath, MARKDOWN_MAX_EDGE)?.let { BitmapPainter(it) }
         } catch (e: Exception) {
             FileLogger.w(TAG, "markdown 本地图片解码失败: $url", e)

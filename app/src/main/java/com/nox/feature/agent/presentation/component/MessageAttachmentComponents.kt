@@ -33,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.nox.R
 import com.nox.core.theme.Brand
+import com.nox.core.ui.AnimatedImages
+import com.nox.core.ui.DrawablePainter
 import com.nox.core.theme.Radius
 import com.nox.core.theme.Spacing
 import com.nox.core.ui.LocalImageViewer
@@ -233,15 +237,18 @@ private fun AttachmentApkThumb(attachment: AgentAttachment) {
 @Composable
 private fun AttachmentImageThumb(attachment: AgentAttachment) {
     // 读盘 + 解码放 IO 线程：以前在 remember 里同步 decodeFile，滚到带图消息时会卡主线程。
-    // 采样与 OOM 兜底统一走 decodeSampledBitmap。
+    // GIF 走动画解码，其它图继续采样解码（ThumbnailCache）。
     val path = attachment.localPath
-    val bitmap by produceState<ImageBitmap?>(ThumbnailCache.peek(path), path) {
-        value = ThumbnailCache.peek(path) ?: withContext(Dispatchers.IO) { ThumbnailCache.load(path) }
+    val painter by produceState<Painter?>(null, path) {
+        value = withContext(Dispatchers.IO) {
+            AnimatedImages.decode(path)?.let { DrawablePainter(it) }
+                ?: (ThumbnailCache.peek(path) ?: ThumbnailCache.load(path))?.let { BitmapPainter(it) }
+        }
     }
-    val loaded = bitmap
+    val loaded = painter
     if (loaded != null) {
         ComposeImage(
-            bitmap = loaded,
+            painter = loaded,
             contentDescription = attachment.fileName.ifBlank { stringResource(R.string.common_image_preview) },
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()

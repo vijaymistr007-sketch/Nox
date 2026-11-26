@@ -39,7 +39,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -129,7 +129,7 @@ fun rememberImageViewerState(): ImageViewerState = remember { ImageViewerState()
 private sealed interface ViewerLoad {
     object Loading : ViewerLoad
     object Failed : ViewerLoad
-    data class Ready(val bitmap: ImageBitmap) : ViewerLoad
+    data class Ready(val painter: Painter) : ViewerLoad
 }
 
 /**
@@ -141,12 +141,12 @@ private sealed interface ViewerLoad {
  * 3. Dialog 自带返回键关闭，且窗口有焦点，优先级天然高于既有的「收侧栏 / 收右栏」BackHandler，
  *    不用去推敲它们的相对顺序。
  *
- * @param load 把 [ImageSource] 解成位图；实现方自行切 IO 线程，返回 null 表示这个来源拿不到。
+ * @param load 把 [ImageSource] 解成 Painter（GIF 为动画 Drawable）；实现方自行切 IO 线程，返回 null 表示这个来源拿不到。
  */
 @Composable
 fun ImageViewerHost(
     state: ImageViewerState,
-    load: suspend (ImageSource) -> ImageBitmap?
+    load: suspend (ImageSource) -> Painter?
 ) {
     val request = state.request ?: return
     val loadState by produceState<ViewerLoad>(ViewerLoad.Loading, request, load) {
@@ -195,7 +195,7 @@ fun ImageViewerHost(
                 )
 
                 is ViewerLoad.Ready -> ZoomableImage(
-                    bitmap = loaded.bitmap,
+                    painter = loaded.painter,
                     contentDescription = request.title.ifBlank { stringResource(R.string.common_image_preview) },
                     onTap = state::dismiss,
                     modifier = Modifier.fillMaxSize()
@@ -319,7 +319,7 @@ fun zoomAround(
  */
 @Composable
 fun ZoomableImage(
-    bitmap: ImageBitmap,
+    painter: Painter,
     contentDescription: String?,
     onTap: () -> Unit,
     modifier: Modifier = Modifier
@@ -330,7 +330,12 @@ fun ZoomableImage(
     var zoomAnim by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
 
-    val imageSize = remember(bitmap) { IntSize(bitmap.width, bitmap.height) }
+    val imageSize = remember(painter) {
+        IntSize(
+            painter.intrinsicSize.width.toInt().coerceAtLeast(0),
+            painter.intrinsicSize.height.toInt().coerceAtLeast(0)
+        )
+    }
     val content = remember(imageSize, container) { fitInside(imageSize, container) }
     val center = remember(container) { Offset(container.width / 2f, container.height / 2f) }
     // 上限取「回到 1:1 解码像素」，否则长截图 Fit 之后缩得极小，5 倍也看不清字
@@ -399,7 +404,7 @@ fun ZoomableImage(
             }
     ) {
         ComposeImage(
-            bitmap = bitmap,
+            painter = painter,
             contentDescription = contentDescription,
             contentScale = ContentScale.Fit,
             modifier = Modifier

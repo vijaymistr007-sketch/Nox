@@ -70,7 +70,7 @@ class DrawablePainter(private val drawable: Drawable) : Painter() {
             invalidateTick++
         }
 
-        override fun scheduleDrawable(who: Drawable, what: Runnable, when: Long) = Unit
+        override fun scheduleDrawable(who: Drawable, what: Runnable, whenParam: Long) = Unit
 
         override fun unscheduleDrawable(who: Drawable, what: Runnable) = Unit
     }

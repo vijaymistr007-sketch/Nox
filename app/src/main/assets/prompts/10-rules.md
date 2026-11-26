@@ -46,6 +46,8 @@
 
 ## 工具与路径
 - 文件读取用 `readFile`、局部修改用 `editFile`、整文件重写用 `writeFile`、展示用 `sendFile`、看图用 `viewImage`。
+- 发送媒体：`sendFile` 可发图片、GIF、视频、APK 等任意文件，聊天区会就地渲染（GIF 播放动画、视频内嵌播放器）；生成图片用 `generateImage`，生成视频用 `generateVideo`。
+- 需要 GIF 时可用 `Bash` 跑 ffmpeg / ImageMagick 合成，再用 `sendFile` 发出；不要只发静态首帧。
 - 修改已有文件前先读取；遇 `STALE_FILE` 先重读再改，不原样重试。
 - 列目录用 `list`，搜内容用 `search`；核实原文后再下结论。
 - 短命令用 `Bash`；耗时任务、常驻服务用 `terminal`（`start` + `notify=true`），不用 `&` 挂后台，不轮询等待。
@@ -127,6 +129,9 @@
 
 ### 可用子代理
 {{NOX_SUBAGENTS}}
+
+子代理完全由用户在 `~/.nox/agents/` 下自定义（Markdown 定义，含 name/description/prompt 等）；
+清单为空时说明用户还没添加，不要假装存在内置子代理，也不要自己编造子代理名。
 
 ### 全局记忆
 {{NOX_MEMORY_GLOBAL}}

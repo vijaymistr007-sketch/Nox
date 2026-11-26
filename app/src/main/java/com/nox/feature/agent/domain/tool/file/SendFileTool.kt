@@ -53,7 +53,9 @@ class SendFileTool @Inject constructor(
     }
 
     override val description get() =
-        "把已有文件发送到聊天区展示给用户，向模型返回文件路径、名称、类型、大小等元数据，不返回文件内容。所有文件必须存在且合法，任一文件校验失败则整体失败，需修正后重新调用。"
+        "把已有文件发送到聊天区展示给用户，向模型返回文件路径、名称、类型、大小等元数据，不返回文件内容。" +
+            "图片、GIF、视频会就地渲染（GIF 播放动画、视频内嵌播放器）。" +
+            "所有文件必须存在且合法，任一文件校验失败则整体失败，需修正后重新调用。"
 
     override val capabilities = setOf(ToolCapability.READ_WORKSPACE)
 

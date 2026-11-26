@@ -99,8 +99,8 @@ private val MEMORY_NODE_HEIGHT = 62.dp
 // 缩放范围对齐 Operit（0.2..5）：节点多时能缩到看清全图，放大时能看清单张卡片。
 private const val MEMORY_MIN_SCALE = 0.2f
 private const val MEMORY_MAX_SCALE = 5f
-/** 单次最多绘制的边数：记忆多时边可能上万条，全画会拖慢 Canvas。 */
-private const val MAX_RENDERED_EDGES = 800
+/** 单次最多绘制的边数：记忆多时边可能上万条，全画会拖慢 Canvas 且交叉成一片。 */
+private const val MAX_RENDERED_EDGES = 400
 
 /**
  * 记忆图谱页（Operit 式）：多记忆空间、文件夹、节点图、混合检索、抽取设置。
@@ -326,8 +326,10 @@ internal fun MemoryLibraryScreen(
                 }
                 val visibleEdges = remember(edges, display) {
                     val ids = display.map { it.id }.toSet()
+                    // 按权重降序取前 N 条：边太多时图上全是交叉线，优先保留强关联。
                     edges.asSequence()
                         .filter { it.sourceId in ids && it.targetId in ids }
+                        .sortedByDescending { it.weight }
                         .take(MAX_RENDERED_EDGES)
                         .toList()
                 }

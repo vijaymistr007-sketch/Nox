@@ -476,7 +476,8 @@ internal fun MemoryLibraryScreen(
                 viewModel.saveSearchSettings(settings)
                 viewModel.saveExtractionSettings(extraction)
                 showSettings = false
-            }
+            },
+            onPrune = viewModel::pruneLowValue
         )
     }
 
@@ -740,7 +741,8 @@ private fun MemorySettingsDialog(
     settings: MemorySearchSettingsEntity,
     extraction: MemoryExtractionSettingsEntity,
     onDismiss: () -> Unit,
-    onSave: (MemorySearchSettingsEntity, MemoryExtractionSettingsEntity) -> Unit
+    onSave: (MemorySearchSettingsEntity, MemoryExtractionSettingsEntity) -> Unit,
+    onPrune: () -> Unit
 ) {
     var keywordWeight by remember(settings) { mutableStateOf(settings.keywordWeight) }
     var tagWeight by remember(settings) { mutableStateOf(settings.tagWeight) }
@@ -795,6 +797,10 @@ private fun MemorySettingsDialog(
                     valueRange = 1f..30f,
                     steps = 28
                 )
+
+                TextButton(onClick = onPrune) {
+                    Text("清理低价值记忆（低重要度 + 90 天未访问）")
+                }
 
                 OutlinedTextField(
                     value = customRules,

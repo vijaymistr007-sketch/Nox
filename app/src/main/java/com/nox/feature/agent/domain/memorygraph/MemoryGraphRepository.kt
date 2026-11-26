@@ -265,6 +265,27 @@ class MemoryGraphRepository @Inject constructor(
         memoryDao.deleteById(id)
     }
 
+    /**
+     * 清理低价值记忆：重要度低于 [maxImportance] 且超过 [olderThanDays] 天未访问。
+     *
+     * 记忆数量膨胀后节点图会变卡、连线也会乱；给用户一个手动清理入口，
+     * 默认只删「低重要度 + 长期没人看」的条目，不动近期访问过的。
+     */
+    suspend fun pruneLowValue(
+        spaceId: String,
+        maxImportance: Float = 0.3f,
+        olderThanDays: Int = 90
+    ): Int = withContext(Dispatchers.IO) {
+        val before = System.currentTimeMillis() - olderThanDays * 24L * 60 * 60 * 1000
+        val targets = memoryDao.lowValue(spaceId, maxImportance, before)
+        targets.forEach { memory ->
+            linkDao.deleteTouching(memory.id)
+            tagDao.clearTags(memory.id)
+            memoryDao.deleteById(memory.id)
+        }
+        targets.size
+    }
+
     // ---------- 标签 ----------
 
     suspend fun addTag(memoryId: Long, spaceId: String, name: String) = withContext(Dispatchers.IO) {

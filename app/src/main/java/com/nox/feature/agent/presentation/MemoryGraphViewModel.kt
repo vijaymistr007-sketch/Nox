@@ -204,6 +204,18 @@ class MemoryGraphViewModel @Inject constructor(
         }
     }
 
+    /** 清理低价值记忆（低重要度 + 长期未访问），减少节点数量与连线。 */
+    fun pruneLowValue() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _busy.value = true
+            val removed = runCatching { repository.pruneLowValue(_spaceId.value) }
+                .onFailure { FileLogger.e("MemoryGraphVM", "清理低价值记忆失败", it) }
+                .getOrDefault(0)
+            _busy.value = false
+            _message.value = "已清理 $removed 条低价值记忆"
+        }
+    }
+
     fun scoreModeLabel(mode: String): String = when (mode) {
         MemoryScoreMode.KEYWORD_FIRST.name -> "关键词优先"
         MemoryScoreMode.SEMANTIC_FIRST.name -> "语义优先"

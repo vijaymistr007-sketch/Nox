@@ -2319,8 +2319,9 @@ class AIAgentViewModel @Inject constructor(
                                         "MemoryEnqueue",
                                         "入队 snapshot=${snapshot.size} queued=$queued session=$sessionId"
                                     )
-                                    // 实时抽取：本轮结束立即跑一次，不等定时器。
-                                    memoryAutoSaveScheduler.runOnce(force = true)
+                                    // 只入队，不立即抽取：攒够 MIN_CANDIDATES 条后由调度器按间隔统一抽，
+                                    // 避免每轮对话都调一次模型、琐碎内容全入库。
+                                    memoryAutoSaveScheduler.runOnce()
                                 }.onFailure {
                                     com.nox.core.util.FileLogger.e("MemoryEnqueue", "入队失败", it)
                                 }

@@ -36,8 +36,8 @@ data class MemorySearchSettingsEntity(
     val tagWeight: Float = 0.0f,
     val vectorWeight: Float = 0.0f,
     val edgeWeight: Float = 0.4f,
-    /** 自动保存间隔，1..30 分钟。 */
-    val autoSaveIntervalMinutes: Int = 5,
+    /** 自动保存间隔，1..30 分钟；默认 10 分钟，避免频繁抽取把琐碎内容入库。 */
+    val autoSaveIntervalMinutes: Int = 10,
     /** 用户自定义提取规则，注入抽取提示词。 */
     val customRules: String = "",
     val cloudEmbeddingEnabled: Boolean = false,

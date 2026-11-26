@@ -100,6 +100,17 @@ interface MemoryDao {
 
     @Query("SELECT COUNT(*) FROM memories WHERE spaceId = :spaceId")
     suspend fun count(spaceId: String): Int
+
+    /** 低价值记忆：重要度低于阈值且长期未访问（lastAccessedAt 为空视为从未访问）。 */
+    @Query(
+        """
+        SELECT * FROM memories
+        WHERE spaceId = :spaceId
+          AND importance < :maxImportance
+          AND (lastAccessedAt IS NULL OR lastAccessedAt < :before)
+        """
+    )
+    suspend fun lowValue(spaceId: String, maxImportance: Float, before: Long): List<MemoryEntity>
 }
 
 @Dao

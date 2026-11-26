@@ -34,11 +34,16 @@ class MemoryAutoSaveScheduler @Inject constructor(
     private companion object {
         const val TAG = "MemoryAutoSave"
         const val TICK_MS = 60_000L
-        /** 实时模式：一轮问答就抽，不再攒到 5 条。 */
-        const val MIN_CANDIDATES = 1
+        /**
+         * 攒够多少条候选才调一次模型。
+         *
+         * 之前是 1（每轮对话都抽），结果琐碎内容全入库、记忆数量膨胀。
+         * 现在攒到 4 条再抽，寒暄和单轮小修不会单独触发一次抽取。
+         */
+        const val MIN_CANDIDATES = 4
         const val MAX_MESSAGES = 10
-        const val MAX_CANDIDATES_PER_RUN = 20
-        const val MAX_CANDIDATES_PER_CHAT = 20
+        const val MAX_CANDIDATES_PER_RUN = 8
+        const val MAX_CANDIDATES_PER_CHAT = 8
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

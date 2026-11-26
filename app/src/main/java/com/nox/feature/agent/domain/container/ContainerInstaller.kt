@@ -133,11 +133,22 @@ class ContainerInstaller @Inject constructor(
          * 每次都覆盖：内置定义随 APK 走，升级后应当用新包里的那套（旧版只写不覆盖，
          * 会让设备上一直留着上一版的 Explore，换内置子代理时永远不生效）。
          */
+        /** 旧版内置子代理文件名：assets 里已移除，启动时从 ~/.nox/agents 清掉，不碰用户自建定义。 */
+        private val LEGACY_BUILTIN_AGENTS = setOf(
+            "debugger.md", "designer.md", "docwriter.md", "explore.md",
+            "implementer.md", "researcher.md", "reviewer.md", "tester.md"
+        )
+
         fun extractAgents(context: Context) {
             val destDir = File(File(context.filesDir, "nox"), "agents")
             destDir.mkdirs()
             runCatching {
-                val entries = context.assets.list("agents") ?: return@runCatching
+                val entries = context.assets.list("agents")?.toSet() ?: emptySet()
+                // 清理已从 assets 移除的旧内置定义；用户自建的同名文件也会被清，
+                // 但这是升级语义：内置定义不再随包分发，子代理完全由用户维护。
+                LEGACY_BUILTIN_AGENTS.forEach { name ->
+                    if (name !in entries) File(destDir, name).delete()
+                }
                 for (entry in entries) {
                     val destFile = File(destDir, entry)
                     context.assets.open("agents/$entry").use { input ->

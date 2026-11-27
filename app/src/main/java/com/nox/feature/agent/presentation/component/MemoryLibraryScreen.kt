@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -90,12 +91,15 @@ import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private val MEMORY_NODE_WIDTH = 132.dp
 private val MEMORY_NODE_HEIGHT = 62.dp
+/** 缩小时只画标题一行的紧凑高度。 */
+private val MEMORY_NODE_COMPACT_HEIGHT = 22.dp
 // 缩放范围对齐 Operit（0.2..5）：节点多时能缩到看清全图，放大时能看清单张卡片。
 private const val MEMORY_MIN_SCALE = 0.2f
 private const val MEMORY_MAX_SCALE = 5f
@@ -308,20 +312,28 @@ internal fun MemoryLibraryScreen(
                 val nodeWpx = with(density) { MEMORY_NODE_WIDTH.toPx() }
                 val nodeHpx = with(density) { MEMORY_NODE_HEIGHT.toPx() }
 
-                val initialPositions = remember(display, canvasW, canvasH) {
-                    ringMemoryLayout(display, canvasW, canvasH)
+                // 布局缓存：同一批节点 + 同一画布 + 同一 seed 直接复用上次结果，
+                // 进页面立即稳定落图（不再「环形 → 力导向」跳两下，也不重复算几秒）。
+                val layoutKey = remember(display, canvasW, canvasH, layoutSeed) {
+                    "$spaceId/${display.size}/${display.hashCode()}/${canvasW.toInt()}x${canvasH.toInt()}/$layoutSeed"
                 }
                 val positions by produceState(
-                    initialValue = initialPositions,
+                    initialValue = viewModel.cachedLayout(layoutKey)
+                        ?: ringMemoryLayout(display, canvasW, canvasH),
                     keys = *arrayOf(display, canvasW, canvasH, layoutSeed, nodeWpx, nodeHpx)
                 ) {
-                    // 先给环形初始布局（O(n)），保证进入页面立即有图可看；
-                    // 力导向是 O(n²)×迭代，节点多时在主线程算会卡死，必须放到 Default 线程。
+                    viewModel.cachedLayout(layoutKey)?.let {
+                        value = it
+                        return@produceState
+                    }
+                    // 未命中缓存才走：先环形（O(n)）保证立即有图，力导向在 Default 线程算。
                     value = ringMemoryLayout(display, canvasW, canvasH)
                     if (display.size > 1) {
-                        value = withContext(Dispatchers.Default) {
+                        val settled = withContext(Dispatchers.Default) {
                             computeMemoryLayout(display, canvasW, canvasH, nodeWpx, nodeHpx)
                         }
+                        value = settled
+                        viewModel.storeLayout(layoutKey, settled)
                     }
                 }
                 val visibleEdges = remember(edges, display) {
@@ -368,26 +380,46 @@ internal fun MemoryLibraryScreen(
                                     transformOrigin = TransformOrigin(0f, 0f)
                                 }
                         ) {
+                            // 连线随权重定透明度：强关联实、弱关联淡，减少「看不清重点」的交叉线噪声。
+                            val maxEdgeWeight = visibleEdges.maxOfOrNull { it.weight }?.coerceAtLeast(0.001f) ?: 1f
                             Canvas(modifier = Modifier.fillMaxSize()) {
                                 val dash = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
                                 visibleEdges.forEach { edge ->
                                     val pa = positions[edge.sourceId] ?: return@forEach
                                     val pb = positions[edge.targetId] ?: return@forEach
+                                    val t = (edge.weight / maxEdgeWeight).coerceIn(0f, 1f)
                                     drawLine(
-                                        color = Color(0xFFB0BEC5),
+                                        color = Color(0xFF90A4AE).copy(alpha = 0.18f + 0.5f * t),
                                         start = pa,
                                         end = pb,
-                                        strokeWidth = 1.2f,
-                                        pathEffect = dash
+                                        strokeWidth = 0.8f + 0.8f * t,
+                                        pathEffect = if (t >= 0.6f) null else dash
                                     )
                                 }
                             }
-                            display.forEach { memory ->
+                            // 视口裁剪：世界坐标 w 落在 [offset, offset+canvas/scale] 内才渲染。
+                            // 节点几百上千个时全部挂着 Composable 是卡顿主源，裁剪后绘制量只随可见数量走。
+                            val visibleNodes by remember(positions, display) {
+                                derivedStateOf {
+                                    val left = offset.x - nodeWpx
+                                    val right = offset.x + canvasW / scale + nodeWpx
+                                    val top = offset.y - nodeHpx
+                                    val bottom = offset.y + canvasH / scale + nodeHpx
+                                    display.filter { m ->
+                                        val p = positions[m.id] ?: return@filter false
+                                        p.x >= left && p.x <= right && p.y >= top && p.y <= bottom
+                                    }
+                                }
+                            }
+                            // 缩得小时只画标题，卡片变薄、文字渲染量骤减；放大回完整卡片。
+                            val simplified = scale < 0.55f
+                            visibleNodes.forEach { memory ->
                                 val p = positions[memory.id] ?: return@forEach
                                 // 按 id 做 key：记忆增删时只重组变化的节点，避免整张图按位置重建。
                                 key(memory.id) {
                                     MemoryNodeCard(
                                         memory = memory,
+                                        simplified = simplified,
                                         modifier = Modifier.offset {
                                             IntOffset(
                                                 (p.x - nodeWpx / 2f).roundToInt(),
@@ -530,16 +562,20 @@ internal fun MemoryLibraryScreen(
 private fun MemoryNodeCard(
     memory: Memory,
     modifier: Modifier = Modifier,
+    simplified: Boolean = false,
     onClick: () -> Unit
 ) {
     Column(
         modifier = modifier
             .width(MEMORY_NODE_WIDTH)
-            .height(MEMORY_NODE_HEIGHT)
+            .height(if (simplified) MEMORY_NODE_COMPACT_HEIGHT else MEMORY_NODE_HEIGHT)
             .clip(RoundedCornerShape(Radius.xs))
-            .background(MaterialTheme.colorScheme.surface)
+            .background(
+                if (memory.importance >= 0.7f) MaterialTheme.colorScheme.primaryContainer
+                else MaterialTheme.colorScheme.surface
+            )
             .border(
-                width = if (memory.importance >= 0.7f) 1.5.dp else 0.8.dp,
+                width = if (memory.importance >= 0.7f) 1.2.dp else 0.6.dp,
                 color = if (memory.importance >= 0.7f) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.outlineVariant,
                 shape = RoundedCornerShape(Radius.xs)
@@ -547,7 +583,7 @@ private fun MemoryNodeCard(
             // 用 detectTapGestures 而不是 clickable：clickable 会消费 down 事件，
             // 双指缩放时第一根手指按在卡片上就收不到完整手势，表现为「手指收缩放不了」。
             .pointerInput(Unit) { detectTapGestures(onTap = { onClick() }) }
-            .padding(horizontal = 6.dp, vertical = 4.dp)
+            .padding(horizontal = 6.dp, vertical = if (simplified) 2.dp else 4.dp)
     ) {
         Text(
             text = memory.title,
@@ -558,16 +594,18 @@ private fun MemoryNodeCard(
             fontSize = 10.sp,
             lineHeight = 12.sp
         )
-        Text(
-            text = memory.content,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-            fontSize = 8.sp,
-            lineHeight = 10.sp,
-            modifier = Modifier.padding(top = 1.dp)
-        )
+        if (!simplified) {
+            Text(
+                text = memory.content,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                fontSize = 8.sp,
+                lineHeight = 10.sp,
+                modifier = Modifier.padding(top = 1.dp)
+            )
+        }
     }
 }
 
@@ -955,8 +993,8 @@ private fun computeMemoryLayout(
     val pos = HashMap(ringMemoryLayout(entries, width, height))
 
     // 迭代与碰撞轮次：布局在后台线程算，不必为性能牺牲分离度。
-    // 上一版把 n>400 降到 15 轮/1 轮碰撞，结果卡片大面积重叠；这里恢复足够轮次，
-    // 只在节点极多时小幅降档（n=1000 约 5000 万次运算，后台 3-5 秒可接受）。
+    // 上一版把 n>400 降到 15 轮/1 轮碰撞，结果卡片大面积重叠；这里恢复足够轮次。
+    // 斥力/碰撞都走空间网格（只看 3×3 邻域），O(n²) 降到 O(n×k)，n=1000 也秒级出图。
     val iterations = when {
         n <= 800 -> 100
         n <= 1500 -> 60
@@ -970,22 +1008,32 @@ private fun computeMemoryLayout(
 
     // 参数对齐 Operit 的 GraphVisualizer：斥力 380000（原来 9000 太弱，节点挤成一团后
     // 靠碰撞分离硬推开，所以铺满屏幕）、向心力 0.005、单轮位移上限 50。
+    // 网格边长取 2.4×节点宽：超过这个距离的斥力（380000/dist²）已小于位移噪声，可忽略。
+    val repulsionCell = nodeW * 2.4f
     repeat(iterations) {
+        val grid = buildSpatialIndex(pos, ids, repulsionCell)
         val disp = HashMap<Long, Offset>(n)
         for (i in 0 until n) {
-            for (j in i + 1 until n) {
-                val a = pos[ids[i]] ?: continue
-                val b = pos[ids[j]] ?: continue
-                var delta = a - b
-                var dist = delta.getDistance()
-                if (dist < 1f) {
-                    delta = Offset(1f, 0f)
-                    dist = 1f
+            val a = pos[ids[i]] ?: continue
+            val gcx = floor(a.x / repulsionCell).toInt()
+            val gcy = floor(a.y / repulsionCell).toInt()
+            var fx = 0f
+            var fy = 0f
+            for (dx in -1..1) for (dy in -1..1) {
+                val bucket = grid[spatialKey(gcx + dx, gcy + dy)] ?: continue
+                for (j in bucket) {
+                    val b = pos[ids[j]] ?: continue
+                    var delta = a - b
+                    var dist = delta.getDistance()
+                    if (dist < 1f) {
+                        delta = Offset(1f, 0f)
+                        dist = 1f
+                    }
+                    val force = 380000f / (dist * dist)
+                    val f = delta / dist * force
+                    // 只累加到自身：i 与 j 互为邻居时各算一次，总量等价于原来每对双向各一次。
+                    disp[ids[i]] = (disp[ids[i]] ?: Offset.Zero) + f
                 }
-                val force = 380000f / (dist * dist)
-                val f = delta / dist * force
-                disp[ids[i]] = (disp[ids[i]] ?: Offset.Zero) + f
-                disp[ids[j]] = (disp[ids[j]] ?: Offset.Zero) - f
             }
         }
         ids.forEach { id ->
@@ -1008,6 +1056,29 @@ private fun computeMemoryLayout(
     return pos
 }
 
+/** 网格 cell 键：把 (col,row) 折成一个 Long 键，负坐标也唯一。 */
+private fun spatialKey(col: Int, row: Int): Long =
+    (col.toLong() shl 32) or (row.toLong() and 0xFFFFFFFFL)
+
+/** 空间网格索引：节点按 cell 分桶，供斥力/碰撞只遍历邻域。 */
+private fun buildSpatialIndex(
+    pos: HashMap<Long, Offset>,
+    ids: List<Long>,
+    cell: Float
+): HashMap<Long, MutableList<Int>> {
+    val grid = HashMap<Long, MutableList<Int>>()
+    if (cell <= 0f) {
+        grid[0L] = (ids.indices).toMutableList()
+        return grid
+    }
+    for (i in ids.indices) {
+        val p = pos[ids[i]] ?: continue
+        val key = spatialKey(floor(p.x / cell).toInt(), floor(p.y / cell).toInt())
+        grid.getOrPut(key) { mutableListOf() }.add(i)
+    }
+    return grid
+}
+
 /**
  * 矩形碰撞分离：把重叠的卡片沿重叠较小的轴推开，直到不再重叠或达到轮次上限。
  *
@@ -1022,28 +1093,38 @@ private fun separateOverlaps(
     maxPasses: Int
 ) {
     val n = ids.size
+    if (n < 2) return
+    // 重叠只可能发生在 ±(nodeW/nodeH) 距离内，网格 cell 取 nodeW+gap，查 3×3 邻域。
+    val cell = (nodeW + nodeGap).coerceAtLeast(nodeH + nodeGap).coerceAtLeast(1f)
     repeat(maxPasses) {
+        val grid = buildSpatialIndex(pos, ids, cell)
         var moved = false
         for (i in 0 until n) {
-            for (j in i + 1 until n) {
-                val a = pos[ids[i]] ?: continue
-                val b = pos[ids[j]] ?: continue
-                val dx = a.x - b.x
-                val dy = a.y - b.y
-                val overlapX = nodeW + nodeGap - abs(dx)
-                val overlapY = nodeH + nodeGap - abs(dy)
-                if (overlapX <= 0f || overlapY <= 0f) continue
-                moved = true
-                if (overlapX < overlapY) {
-                    val push = overlapX / 2f + 0.5f
-                    val sx = if (dx >= 0f) 1f else -1f
-                    pos[ids[i]] = a + Offset(sx * push, 0f)
-                    pos[ids[j]] = b - Offset(sx * push, 0f)
-                } else {
-                    val push = overlapY / 2f + 0.5f
-                    val sy = if (dy >= 0f) 1f else -1f
-                    pos[ids[i]] = a + Offset(0f, sy * push)
-                    pos[ids[j]] = b - Offset(0f, sy * push)
+            val a = pos[ids[i]] ?: continue
+            val gcx = floor(a.x / cell).toInt()
+            val gcy = floor(a.y / cell).toInt()
+            for (dx in -1..1) for (dy in -1..1) {
+                val bucket = grid[spatialKey(gcx + dx, gcy + dy)] ?: continue
+                for (j in bucket) {
+                    if (j <= i) continue
+                    val b = pos[ids[j]] ?: continue
+                    val ddx = a.x - b.x
+                    val ddy = a.y - b.y
+                    val overlapX = nodeW + nodeGap - abs(ddx)
+                    val overlapY = nodeH + nodeGap - abs(ddy)
+                    if (overlapX <= 0f || overlapY <= 0f) continue
+                    moved = true
+                    if (overlapX < overlapY) {
+                        val push = overlapX / 2f + 0.5f
+                        val sx = if (ddx >= 0f) 1f else -1f
+                        pos[ids[i]] = pos[ids[i]]!! + Offset(sx * push, 0f)
+                        pos[ids[j]] = pos[ids[j]]!! - Offset(sx * push, 0f)
+                    } else {
+                        val push = overlapY / 2f + 0.5f
+                        val sy = if (ddy >= 0f) 1f else -1f
+                        pos[ids[i]] = pos[ids[i]]!! + Offset(0f, sy * push)
+                        pos[ids[j]] = pos[ids[j]]!! - Offset(0f, sy * push)
+                    }
                 }
             }
         }

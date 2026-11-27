@@ -1,5 +1,6 @@
 package com.nox.feature.agent.presentation
 
+import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nox.core.util.FileLogger
@@ -56,6 +57,24 @@ class MemoryGraphViewModel @Inject constructor(
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    /**
+     * 力导向布局结果缓存（内存态，不落库）：key = 空间+节点集+画布+seed。
+     * 节点多时一次布局要算几秒，重复进出页面每次都重算既卡又跳（先环形再力导向闪两下）；
+     * 命中缓存直接稳定落图，只有节点集或画布变了才重算。
+     */
+    private val layoutCache = HashMap<String, Map<Long, Offset>>()
+
+    fun cachedLayout(key: String): Map<Long, Offset>? =
+        synchronized(layoutCache) { layoutCache[key] }
+
+    fun storeLayout(key: String, positions: Map<Long, Offset>) {
+        synchronized(layoutCache) {
+            // 只保留最近 8 份，够覆盖当前空间与回退空间，避免无限增长。
+            if (layoutCache.size >= 8) layoutCache.remove(layoutCache.keys.first())
+            layoutCache[key] = positions
+        }
+    }
 
     val spaces: StateFlow<List<MemorySpace>> = repository.observeSpaces()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

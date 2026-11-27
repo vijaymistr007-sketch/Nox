@@ -110,9 +110,9 @@ jobs:
           else
             cat > app/keystore.properties <<EOF
           storeFile=aicode.jks
-          storePassword=aiwxdebug
-          keyAlias=aiwx
-          keyPassword=aiwxdebug
+          storePassword=noxdebug
+          keyAlias=nox
+          keyPassword=noxdebug
           EOF
             echo "fallback to test keystore.properties"
           fi

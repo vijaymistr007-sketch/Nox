@@ -49,7 +49,7 @@ jobs:
       # beta 用正式签名：从 Secret 还原 keystore 到 app/aicode.jks，并生成 keystore.properties，
       # 与 android-release.yml 完全一致；缺任一步 beta 包会变成 unsigned。
       # 未配置 AICODE_KEYSTORE_BASE64 时回退到仓库内的测试 keystore（app/aiwx-test.jks，
-      # alias aiwx / 密码 aiwxdebug），保证 fork 与私有构建仓库也能出可安装的包。
+      # alias nox / 密码 noxdebug），保证 fork 与私有构建仓库也能出可安装的包。
       - name: Restore release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.AICODE_KEYSTORE_BASE64 }}
@@ -68,9 +68,9 @@ jobs:
           KEY_PASSWORD: ${{ secrets.AICODE_KEY_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_PASSWORD" ]; then
-            KEYSTORE_PASSWORD=aiwxdebug
-            KEY_ALIAS=aiwx
-            KEY_PASSWORD=aiwxdebug
+            KEYSTORE_PASSWORD=noxdebug
+            KEY_ALIAS=nox
+            KEY_PASSWORD=noxdebug
           fi
           cat > app/keystore.properties <<EOF
           storeFile=aicode.jks

@@ -41,9 +41,11 @@ object BackupCrypto {
     /** 每块明文大小；每块独立做一次 GCM，单次 doFinal 产出有界。 */
     private const val CHUNK_SIZE = 256 * 1024
 
-    // 魔数固定 6 字节，与旧版 MUSEBK 等长，解密时两者都识别
+    // 魔数不定长：写用 [MAGIC]；解密按 [KNOWN_MAGICS] 逐个试（品牌改名后 NOXBAK 也要能解）。
     private val MAGIC = "AIWXBAK".toByteArray(Charsets.US_ASCII)
     private val LEGACY_MAGIC = "MUSEBK".toByteArray(Charsets.US_ASCII)
+    private val PRE_RENAME_MAGIC = "NOXBAK".toByteArray(Charsets.US_ASCII)
+    private val KNOWN_MAGICS = listOf(MAGIC, LEGACY_MAGIC, PRE_RENAME_MAGIC)
     private const val FORMAT_VERSION = 0x02
     private const val NONCE_BASE_LEN = 8
 
@@ -123,14 +125,17 @@ object BackupCrypto {
 
     /** 流式解密：v2 文件按分块解密，其余按旧格式（单次 GCM）兼容解密。 */
     fun decryptStream(input: InputStream, output: OutputStream, password: CharArray) {
-        val header = readFully(input, MAGIC.size + 1)
-        val magic = header.copyOfRange(0, MAGIC.size)
-        val isV2 = magic.contentEquals(MAGIC) || magic.contentEquals(LEGACY_MAGIC)
-        if (!isV2) {
-            decryptLegacy(input, output, password, header)
+        // 各代魔数长度不同（AIWXBAK=7、NOXBAK/MUSEBK=6），按候选逐个试，命中者决定版本号位置。
+        val maxMagic = KNOWN_MAGICS.maxOf { it.size }
+        val head = readFully(input, maxMagic + 1)
+        val matched = KNOWN_MAGICS.firstOrNull { magic ->
+            head.size >= magic.size + 1 && head.copyOfRange(0, magic.size).contentEquals(magic)
+        }
+        if (matched == null) {
+            decryptLegacy(input, output, password, head)
             return
         }
-        if (header[MAGIC.size].toInt() != FORMAT_VERSION) {
+        if (head[matched.size].toInt() != FORMAT_VERSION) {
             throw IllegalArgumentException("不支持的加密备份文件版本")
         }
 

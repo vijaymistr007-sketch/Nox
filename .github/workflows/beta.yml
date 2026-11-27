@@ -1,7 +1,7 @@
 name: Beta Build
 
 # push 到 main 时自动构建一个测试包：universal flavor、正式签名、与 release 同配置（R8/资源压缩），
-# 仅 applicationId 后缀 .beta（com.nox.beta，可与正式版同机共存）。
+# 仅 applicationId 后缀 .beta（com.aiwx.beta，可与正式版同机共存）。
 # 产物上传到 Actions Artifacts（默认保留 90 天），不进 GitHub Release。
 # 打 v* tag 的正式发版走 android-release.yml；合入前门禁走 ci.yml。
 on:
@@ -48,8 +48,8 @@ jobs:
 
       # beta 用正式签名：从 Secret 还原 keystore 到 app/aicode.jks，并生成 keystore.properties，
       # 与 android-release.yml 完全一致；缺任一步 beta 包会变成 unsigned。
-      # 未配置 AICODE_KEYSTORE_BASE64 时回退到仓库内的测试 keystore（app/nox-test.jks，
-      # alias nox / 密码 noxdebug），保证 fork 与私有构建仓库也能出可安装的包。
+      # 未配置 AICODE_KEYSTORE_BASE64 时回退到仓库内的测试 keystore（app/aiwx-test.jks，
+      # alias aiwx / 密码 aiwxdebug），保证 fork 与私有构建仓库也能出可安装的包。
       - name: Restore release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.AICODE_KEYSTORE_BASE64 }}
@@ -57,7 +57,7 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > app/aicode.jks
           else
-            cp app/nox-test.jks app/aicode.jks
+            cp app/aiwx-test.jks app/aicode.jks
           fi
           echo "keystore restored ($(stat -c%s app/aicode.jks) bytes)"
 
@@ -68,9 +68,9 @@ jobs:
           KEY_PASSWORD: ${{ secrets.AICODE_KEY_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_PASSWORD" ]; then
-            KEYSTORE_PASSWORD=noxdebug
-            KEY_ALIAS=nox
-            KEY_PASSWORD=noxdebug
+            KEYSTORE_PASSWORD=aiwxdebug
+            KEY_ALIAS=aiwx
+            KEY_PASSWORD=aiwxdebug
           fi
           cat > app/keystore.properties <<EOF
           storeFile=aicode.jks
@@ -88,7 +88,7 @@ jobs:
       - name: Build universal beta APK
         run: ./gradlew :app:assembleUniversalBeta --stacktrace
 
-      # 产物重命名为 nox-universal-beta-<sha7>.apk，短 sha 便于区分每次构建。
+      # 产物重命名为 aiwx-universal-beta-<sha7>.apk，短 sha 便于区分每次构建。
       # 同时带上 R8 混淆映射（mapping.txt），供 beta 崩溃报告反混淆。
       - name: Rename APK & collect mapping
         run: |
@@ -96,21 +96,21 @@ jobs:
           mkdir -p dist
           sha7="${GITHUB_SHA::7}"
           cp "app/build/outputs/apk/universal/beta/app-universal-beta.apk" \
-             "dist/nox-universal-beta-${sha7}.apk"
+             "dist/aiwx-universal-beta-${sha7}.apk"
           # AGP 8.x 的 mapping 输出目录是 variant 驼峰名（flavor + BuildType），
           # 即 outputs/mapping/universalBeta/，不是 outputs/mapping/universal/beta/。
           if [[ -f "app/build/outputs/mapping/universalBeta/mapping.txt" ]]; then
             cp "app/build/outputs/mapping/universalBeta/mapping.txt" \
-               "dist/nox-universal-beta-${sha7}-mapping.txt"
+               "dist/aiwx-universal-beta-${sha7}-mapping.txt"
           fi
           ls -lh dist/
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: nox-beta-${{ github.sha }}
+          name: aiwx-beta-${{ github.sha }}
           # Artifacts 默认保留 90 天，无需显式配置。
           path: |
-            dist/nox-universal-beta-*.apk
-            dist/nox-universal-beta-*-mapping.txt
+            dist/aiwx-universal-beta-*.apk
+            dist/aiwx-universal-beta-*-mapping.txt
           if-no-files-found: error

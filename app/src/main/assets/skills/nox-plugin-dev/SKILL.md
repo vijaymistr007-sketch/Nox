@@ -1,5 +1,5 @@
 ---
-name: nox-plugin-dev
+name: aiwx-plugin-dev
 description: Aiwx 插件开发完整指南：plugin.json 全字段、13 种贡献类型、12 个 UI 槽位、runtime 的 JSON-RPC 协议与 handler 分发、页面桥 API 与 data:// 存储、UI 组件库、悬浮窗、工具与 hook 定义、打包安装调试与商店发布流程
 ---
 
@@ -570,7 +570,7 @@ rl.on('close', () => process.exit(0));
 | 主题变量 | `/__aicode/theme.css` |
 | 基础样式 | `/__aicode/ui.css` |
 
-`aicode` 是历史上游沿用的全局名（已有插件都这么写），宿主同时把同一对象挂到 `window.nox`，两种写法等价；脚本路径也支持 `/__aicode/nox.js`。
+`aicode` 是历史上游沿用的全局名（已有插件都这么写），宿主同时把同一对象挂到 `window.aiwx`，两种写法等价；脚本路径也支持 `/__aicode/aiwx.js`。
 
 例外：`eruda.min.js` 是调试面板，用相对路径 `src="eruda.min.js"` 也能加载，不影响功能。
 
@@ -666,7 +666,7 @@ bundle.zip
 
 宿主识别规则：根目录没有 `plugin.json`、且一级子目录里有，就按组合包处理，逐个安装并给出成功/失败清单。只认一级子目录，插件包内部的嵌套目录不会被误判。单个插件失败不影响其余。
 
-**开发中目录**：设置 → 插件 → 齿轮 → 开发者模式。开启后 `~/.nox/plugin-dev/<项目目录>/` 下每个含 `plugin.json` 的子目录都会出现在「开发中」标签页，改动文件会自动重打包替换，不用反复导入 zip。
+**开发中目录**：设置 → 插件 → 齿轮 → 开发者模式。开启后 `~/.aiwx/plugin-dev/<项目目录>/` 下每个含 `plugin.json` 的子目录都会出现在「开发中」标签页，改动文件会自动重打包替换，不用反复导入 zip。
 
 **用 `plugin` 工具自造插件**（不必等人去界面点）：
 
@@ -682,13 +682,13 @@ bundle.zip
 
 自造流程：
 
-1. 用 `writeFile` 在 `~/.nox/plugin-dev/<目录名>/` 写 `plugin.json` 与代码
+1. 用 `writeFile` 在 `~/.aiwx/plugin-dev/<目录名>/` 写 `plugin.json` 与代码
 2. `plugin(action="install", source="dev", path="<目录名>")`
 3. 新工具在同一回合内即可使用；技能正文用 `loadSkill` 读
 4. 改完代码 → `plugin(action="reload", plugin_id="...")`
 5. 起不来 → `plugin(action="logs", plugin_id="...")` 看 `stderr` 与退出码
 
-`reload` 只对开发目录里的项目有效。开发目录在容器内是 `~/.nox/plugin-dev/`，宿主侧对应 App 私有的 `files/nox/plugin-dev/`。
+`reload` 只对开发目录里的项目有效。开发目录在容器内是 `~/.aiwx/plugin-dev/`，宿主侧对应 App 私有的 `files/aiwx/plugin-dev/`。
 
 **排查清单**（按顺序看）：
 
@@ -701,7 +701,7 @@ bundle.zip
 7. 报 `PLUGIN_EXITED` / 「插件进程 stdout 已关闭」→ 进程挂了或被回收：确认需常驻的已设 `resident: true`，且挂了 `uncaughtException` 兜底
 8. 报 `aicode is not defined` → 页面没引入 `/__aicode/aicode.js`，或写成了相对路径
 
-**日志在哪**：`/storage/emulated/0/Android/data/com.nox/files/logs/`，应用内「设置 → 日志」也能看，调成 Debug 级别能看到插件通信细节。
+**日志在哪**：`/storage/emulated/0/Android/data/com.aiwx/files/logs/`，应用内「设置 → 日志」也能看，调成 Debug 级别能看到插件通信细节。
 
 ---
 

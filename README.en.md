@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/icon-nox.webp" width="112" alt="Aiwx" />
+  <img src="docs/icon-aiwx.webp" width="112" alt="Aiwx" />
   <h1 align="center">Aiwx</h1>
   <p align="center">
     A miuix / HyperOS style UI fork of AiCode, based on jieapi/aicode
@@ -15,7 +15,7 @@
 > - **Upstream repository**: [github.com/jieapi/aicode](https://github.com/jieapi/aicode)
 > - **This repository**: [github.com/xzyy03/Nox](https://github.com/xzyy03/Nox)
 > - **License**: [GPL-3.0](LICENSE), same as upstream; this fork is open source as well
-> - **Scope of changes**: UI style, branding and package name (com.nox), plus the memory page and chat shortcuts; container images are added manually
+> - **Scope of changes**: UI style, branding and package name (com.aiwx), plus the memory page and chat shortcuts; container images are added manually
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue.svg" alt="License GPL-3.0" /></a>
@@ -104,7 +104,7 @@ If Aiwx is helpful to you, give it a [Star](https://github.com/xzyy03/Nox).
 
 ## Star History
 
-<a href="https://www.star-history.com/?repos=xzyy03%2FNox&type=date&legend=top-left">
+<a href="https://www.star-history.com/?repos=xzyy03%2FAiwx&type=date&legend=top-left">
  <picture>
    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=xzyy03/Nox&type=date&theme=dark&legend=top-left" />
    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=xzyy03/Nox&type=date&legend=top-left" />

@@ -24,7 +24,7 @@
 
 - OpenAI 兼容接口支持尺寸、数量、画质、背景、风格和输出格式等参数。
 - Gemini 兼容接口使用模型默认尺寸与分辨率；生成多张图片时会调用多次。
-- 图片默认保存到 `~/.nox/generated-images/`，也可指定工作区路径。单张图片上限 20MB，单次调用总计上限 48MB。
+- 图片默认保存到 `~/.aiwx/generated-images/`，也可指定工作区路径。单张图片上限 20MB，单次调用总计上限 48MB。
 
 ## 视频模型
 
@@ -33,7 +33,7 @@
 - OpenAI 兼容接口：`POST /v1/videos` 提交任务 → `GET /v1/videos/{id}` 轮询 → `GET /v1/videos/{id}/content` 下载（如 sora-2）。
 - Gemini 兼容接口：`predictLongRunning` 提交 → 轮询 operation → 下载成片（如 veo-3）。
 - 视频异步生成，通常要几十秒到几分钟；默认最长等 600 秒，可用 `timeout_seconds` 调。
-- 成片默认保存到 `~/.nox/generated-videos/`，也可指定工作区路径；单条上限 200MB。
+- 成片默认保存到 `~/.aiwx/generated-videos/`，也可指定工作区路径；单条上限 200MB。
 - 生成完成后视频会直接出现在聊天区，可点击全屏播放。
 
 ## 图像模型对话生图

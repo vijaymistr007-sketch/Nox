@@ -327,13 +327,13 @@
     <string name="provider_test_resp_body">Response Body</string>
     <string name="provider_test_error_detail">Error Stack</string>
     <string name="provider_dashboard_test_failed">Execution Failed</string>
-    <string name="provider_dashboard_no_scripts">No scripts found in ~/.nox/scripts/</string>
+    <string name="provider_dashboard_no_scripts">No scripts found in ~/.aiwx/scripts/</string>
     <string name="provider_dashboard_select_title">Select Dashboard Script</string>
     <string name="provider_dashboard_clear_script">None (Clear script)</string>
     <string name="provider_dashboard_loading">Loading dashboard...</string>
     <string name="provider_dashboard_raw_output">Raw Output</string>
     <string name="provider_script_params_title">Script Parameters</string>
-    <string name="provider_script_params_desc">Injected into the panel script as NOX_KEY_&lt;KEY&gt; environment variables</string>
+    <string name="provider_script_params_desc">Injected into the panel script as AIWX_KEY_&lt;KEY&gt; environment variables</string>
     <string name="provider_script_params_empty">No parameters yet. Tap below to add</string>
     <string name="provider_script_param_key">Parameter name (KEY)</string>
     <string name="provider_script_param_key_hint">e.g. ACCOUNT_ID</string>
@@ -1078,7 +1078,7 @@
     <string name="credential_device_waiting_desc">Credentials will be bound and saved automatically once authorized</string>
     <string name="credential_device_success_title">Authorization Successful</string>
     <string name="credential_device_success">Signed in as %1$s and credential saved</string>
-    <string name="credential_device_install_required">Signed in as %1$s. You still need to install Nox on your repositories before pushing/pulling code.</string>
+    <string name="credential_device_install_required">Signed in as %1$s. You still need to install Aiwx on your repositories before pushing/pulling code.</string>
     <string name="credential_device_install_now">Install</string>
     <string name="credential_device_install_later">Later</string>
     <string name="credential_device_failed_title">Authorization Incomplete</string>
@@ -1453,7 +1453,7 @@
     <!-- Subagent Settings -->
     <string name="settings_subagents">Subagents</string>
     <string name="subagents_empty">No custom subagents yet</string>
-    <string name="subagents_empty_hint">Tap + in the top bar to create one, or drop an agent\'s .md definition into ~/.nox/agents/</string>
+    <string name="subagents_empty_hint">Tap + in the top bar to create one, or drop an agent\'s .md definition into ~/.aiwx/agents/</string>
     <string name="subagents_no_project">No subagents in this project</string>
     <string name="subagents_no_global">No global subagents</string>
     <string name="subagents_delete_confirm_title">Delete subagent</string>

@@ -8,7 +8,7 @@ This repository is a modified version of AiCode:
 
 Modification notice (GPL-3.0 section 5a):
     Changes made on 2026-10-25 include the miuix / HyperOS UI styling, the
-    Aiwx branding and package name (com.nox), a memory settings page, chat
+    Aiwx branding and package name (com.aiwx), a memory settings page, chat
     shortcuts, and removing the bundled Alpine rootfs (container images are
     added manually). No upstream business logic was intentionally changed.
     All modifications are released under GPL-3.0 as well.

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/icon-nox.webp" width="112" alt="Aiwx" />
+  <img src="docs/icon-aiwx.webp" width="112" alt="Aiwx" />
   <h1 align="center">Aiwx</h1>
   <p align="center">
     基于 AiCode 的 miuix / HyperOS 风格 UI 二改版 · 上游 jieapi/aicode
@@ -15,7 +15,7 @@
 > - **上游仓库**：[github.com/jieapi/aicode](https://github.com/jieapi/aicode)
 > - **本仓库**：[github.com/xzyy03/Nox](https://github.com/xzyy03/Nox)
 > - **许可证**：[GPL-3.0](LICENSE)（与上游一致，二改同样开源）
-> - **改动范围**：界面风格、品牌与包名（com.nox），以及记忆页、聊天快捷入口等体验改动；容器镜像改为手动添加
+> - **改动范围**：界面风格、品牌与包名（com.aiwx），以及记忆页、聊天快捷入口等体验改动；容器镜像改为手动添加
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue.svg" alt="License GPL-3.0" /></a>
@@ -54,7 +54,7 @@ Aiwx 是运行在 Android 上的通用 AI Coding Agent，把一套完整的 Linu
 
 ## 本仓库改动
 
-本仓库基于上游 [jieapi/aicode](https://github.com/jieapi/aicode)，品牌改为 Aiwx、包名为 `com.nox`，界面改为 miuix（HyperOS）观感：
+本仓库基于上游 [jieapi/aicode](https://github.com/jieapi/aicode)，品牌改为 Aiwx、包名为 `com.aiwx`，界面改为 miuix（HyperOS）观感：
 
 - **主题**：浅灰页底 + 纯白卡片、主色 `#3482FF`、大圆角体系（8/12/16/22/28dp）、字号层级重排；深色模式改为纯黑底 + 深灰卡片。
 - **设置页**：大标题顶栏、22dp 分组卡片、彩色小图标、50×30 胶囊开关、浅灰圆角搜索框，整页字号与图标按 0.9 比例缩小。
@@ -62,7 +62,7 @@ Aiwx 是运行在 Android 上的通用 AI Coding Agent，把一套完整的 Linu
 - **图标**：启动图标换为手绘小狗图案（各密度与自适应图标同步更新）。
 - **关于页**：移除「更新通道」入口；版本更新检查与下载链接指向本仓库；GitHub 入口拆为「上游项目」与「本项目」两条。
 - **抽屉/浏览器**：分段控件改胶囊、悬浮 Tab 栏去玻璃质感、抽屉底部入口字号随设置页缩小，浏览器页面字号整体 0.9。
-- **构建**：`miuix` buildType 直接产出 `applicationId = com.nox`、`versionName = 1.0.0` 的包，可与官方 AiCode 同机共存；官方 `release` 配置保持不变。
+- **构建**：`miuix` buildType 直接产出 `applicationId = com.aiwx`、`versionName = 1.0.0` 的包，可与官方 AiCode 同机共存；官方 `release` 配置保持不变。
 
 界面风格参考了 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的 miuix 设计，仅借鉴视觉参数，未复制其代码。
 
@@ -118,7 +118,7 @@ Aiwx 是运行在 Android 上的通用 AI Coding Agent，把一套完整的 Linu
 
 ## Star History
 
-<a href="https://www.star-history.com/?repos=xzyy03%2FNox&type=date&legend=top-left">
+<a href="https://www.star-history.com/?repos=xzyy03%2FAiwx&type=date&legend=top-left">
  <picture>
    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=xzyy03/Nox&type=date&theme=dark&legend=top-left" />
    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=xzyy03/Nox&type=date&legend=top-left" />

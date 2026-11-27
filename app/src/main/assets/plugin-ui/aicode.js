@@ -579,7 +579,7 @@
         return call('log.write', params);
       }
     },
-    // 品牌别名：宿主叫 Nox，页面里写 window.nox 与 window.aicode 等价。
+    // 品牌别名：宿主叫 Aiwx，页面里写 window.aiwx 与 window.aicode 等价。
     // 保留 aicode 是为了兼容按上游文档写的历史插件。
     applyTheme: function (variables) {
       Object.keys(variables || {}).forEach(function (key) {
@@ -593,5 +593,5 @@
     }
   };
 
-  window.nox = window.aicode;
+  window.aiwx = window.aicode;
 })();

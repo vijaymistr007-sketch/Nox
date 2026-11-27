@@ -21,7 +21,7 @@ hero:
       link: /guide/quick-start
     - theme: alt
       text: 下载 APK
-      link: https://nox.murk.top/download
+      link: https://aiwx.murk.top/download
     - theme: alt
       text: GitHub
       link: https://github.com/xzyy03/Nox

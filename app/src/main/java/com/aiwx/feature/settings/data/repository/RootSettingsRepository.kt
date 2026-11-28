@@ -33,7 +33,7 @@ data class RootSettings(
  */
 @Singleton
 class RootSettingsRepository @Inject constructor(
-    @ApplicationContext context: Context
+    @param:ApplicationContext private val context: Context
 ) {
     private companion object {
         val OTHER_APPS_KEY = booleanPreferencesKey("root_allow_other_apps_data")

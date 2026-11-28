@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiwx.R
+import com.aiwx.feature.settings.presentation.RootAccessViewModel
 import com.aiwx.core.theme.Spacing
 import com.aiwx.core.ui.AppSwitch
 import compose.icons.FeatherIcons

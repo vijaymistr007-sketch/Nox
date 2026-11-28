@@ -51,19 +51,18 @@ internal fun RootSection() {
         SettingsGroup {
             SettingsRow(
                 icon = when {
-                    !state.statusResolved -> FeatherIcons.HelpCircle
+                    state.checking -> FeatherIcons.HelpCircle
                     state.available -> FeatherIcons.CheckCircle
                     else -> FeatherIcons.AlertCircle
                 },
                 iconTint = when {
-                    !state.statusResolved -> MaterialTheme.colorScheme.onSurfaceVariant
+                    state.checking -> MaterialTheme.colorScheme.onSurfaceVariant
                     state.available -> MaterialTheme.colorScheme.primary
                     else -> MaterialTheme.colorScheme.error
                 },
                 title = stringResource(R.string.root_status_title),
                 subtitle = when {
                     state.checking -> stringResource(R.string.root_status_checking)
-                    !state.statusResolved -> stringResource(R.string.root_status_unknown)
                     state.available -> stringResource(R.string.root_status_ok)
                     else -> stringResource(R.string.root_status_missing)
                 },

@@ -21,7 +21,9 @@ data class RootAccessState(
     val consent: RootConsent = RootConsent.UNKNOWN,
     /** 权限范围设置：允许访问其他应用数据 / 跳过逐次确认。 */
     val allowOtherAppsData: Boolean = false,
-    val skipConfirmation: Boolean = false
+    val skipConfirmation: Boolean = false,
+    /** 最近一次探测的诊断明细（su 路径 + 每次尝试的退出码与输出）。 */
+    val diagnosis: String = ""
 )
 
 /** 软件权限页的 Root 入口：检测 su 可用性，管理 root 使用授权开关。 */
@@ -57,7 +59,8 @@ class RootAccessViewModel @Inject constructor(
                 it.copy(
                     checking = false,
                     available = available,
-                    consent = consentStore.current()
+                    consent = consentStore.current(),
+                    diagnosis = suRunner.lastDiagnosis
                 )
             }
         }

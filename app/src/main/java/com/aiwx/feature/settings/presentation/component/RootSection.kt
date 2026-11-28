@@ -75,6 +75,15 @@ internal fun RootSection() {
                     )
                 }
             )
+            if (!state.checking && !state.available && state.diagnosis.isNotBlank()) {
+                SettingsDivider()
+                Text(
+                    text = state.diagnosis,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm)
+                )
+            }
         }
 
         // ── 基本 ──

@@ -47,8 +47,14 @@ class RootCommandGateway @Inject constructor(
         }
 
         if (!suRunner.isAvailable()) {
+            val diag = suRunner.lastDiagnosis
             audit(command, argv, "NO_ROOT", "设备未提供可用的 su", null)
-            return Result.failure(IllegalStateException("未获得 root：设备上找不到可用的 su，或尚未授权"))
+            return Result.failure(
+                IllegalStateException(
+                    "未获得 root：设备上找不到可用的 su，或尚未授权" +
+                        if (diag.isNotBlank()) "\n诊断：$diag" else ""
+                )
+            )
         }
 
         val verdict = policyEngine.evaluate(argv, settings.allowOtherAppsData) { pathResolver.resolve(it) }

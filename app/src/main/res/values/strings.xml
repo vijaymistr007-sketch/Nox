@@ -2051,6 +2051,10 @@
     <string name="provider_multi_key_delete_after_switch_desc">切到下一个 Key 后把上一个从列表里删掉，适合一次性额度 Key</string>
     <string name="provider_multi_key_cooldown_value">%1$d 分钟</string>
     <string name="provider_multi_key_cooldown_off">不冷却</string>
+    <string name="provider_multi_key_export">导出 Key 到文件</string>
+    <string name="provider_multi_key_export_done">已导出 %1$d 个 Key</string>
+    <string name="provider_multi_key_export_failed">导出失败，请换个目录重试</string>
+    <string name="provider_multi_key_export_empty">没有可导出的 Key</string>
     <string name="proxy_test_url_label">测试地址</string>
     <string name="proxy_test_url_placeholder">https://www.google.com</string>
     <string name="proxy_server">代理服务器</string>

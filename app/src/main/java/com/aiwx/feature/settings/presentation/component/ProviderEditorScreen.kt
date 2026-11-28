@@ -3,6 +3,8 @@ package com.aiwx.feature.settings.presentation.component
 import com.aiwx.feature.onboarding.domain.OnboardingStep
 import com.aiwx.feature.onboarding.presentation.onboardingTarget
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -151,10 +153,14 @@ import compose.icons.feathericons.ChevronDown
 import compose.icons.feathericons.ChevronRight
 import compose.icons.feathericons.ChevronUp
 import android.widget.Toast
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import compose.icons.feathericons.Clipboard
 import compose.icons.feathericons.Copy
 import compose.icons.feathericons.Terminal
 import compose.icons.feathericons.Cpu
+import compose.icons.feathericons.Download
 import compose.icons.feathericons.DownloadCloud
 import compose.icons.feathericons.Eye
 import compose.icons.feathericons.EyeOff
@@ -2166,6 +2172,7 @@ private fun ProviderKeysPage(
     onSetCooldownMinutes: (Int) -> Unit,
     onSetSwitchStatusCodes: (String) -> Unit
 ) {
+    val context = LocalContext.current
     // 行稳定 id：Key 值可被就地编辑，不能拿它当 LazyColumn 的 key，否则每敲一个字都换一次身份、输入框会失焦。
     val rowIds = remember { mutableStateListOf<Int>().apply { keys.indices.forEach { add(it) } } }
     var nextRowId by remember { mutableIntStateOf(keys.size) }
@@ -2195,6 +2202,29 @@ private fun ProviderKeysPage(
         }
     }
 
+    // 导出到目录：走系统文件选择器（SAF），用户自己挑目录与文件名，不需要存储权限。
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val content = keys.map { it.value.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+        if (content.isEmpty()) {
+            Toast.makeText(context, R.string.provider_multi_key_export_empty, Toast.LENGTH_SHORT).show()
+            return@rememberLauncherForActivityResult
+        }
+        val ok = runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(content.toByteArray(Charsets.UTF_8))
+            } ?: error("无法写入所选文件")
+        }.isSuccess
+        Toast.makeText(
+            context,
+            if (ok) context.getString(R.string.provider_multi_key_export_done, content.lines().size)
+            else context.getString(R.string.provider_multi_key_export_failed),
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
     val lazyListState = rememberLazyListState()
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
         // onMove 下标按整个 LazyColumn 算，减去前置小标题项才是 Key 下标；落在策略/失败切换区则忽略。
@@ -2222,6 +2252,12 @@ private fun ProviderKeysPage(
                     }
                 },
                 actions = {
+                    IconButton(onClick = {
+                        val stamp = SimpleDateFormat("MMdd-HHmm", Locale.US).format(Date())
+                        exportLauncher.launch("aiwx-keys-$stamp.txt")
+                    }) {
+                        Icon(FeatherIcons.Download, contentDescription = stringResource(R.string.provider_multi_key_export))
+                    }
                     IconButton(onClick = { showBulkPaste = true }) {
                         Icon(FeatherIcons.Clipboard, contentDescription = "批量粘贴 Key")
                     }

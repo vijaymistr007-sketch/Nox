@@ -2016,6 +2016,10 @@
     <string name="provider_multi_key_cooldown_desc">How long a switched-away key stays out of the pool</string>
     <string name="provider_multi_key_cooldown_value">%1$d min</string>
     <string name="provider_multi_key_cooldown_off">None</string>
+    <string name="provider_multi_key_export">Export keys to file</string>
+    <string name="provider_multi_key_export_done">Exported %1$d keys</string>
+    <string name="provider_multi_key_export_failed">Export failed; try another directory</string>
+    <string name="provider_multi_key_export_empty">No keys to export</string>
     <string name="proxy_test_url_label">Test URL</string>
     <string name="proxy_test_url_placeholder">https://www.google.com</string>
     <string name="proxy_server">Proxy server</string>

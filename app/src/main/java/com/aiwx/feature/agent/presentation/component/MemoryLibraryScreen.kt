@@ -54,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.TransformOrigin
@@ -364,7 +365,13 @@ internal fun MemoryLibraryScreen(
                                     val newScale = (scale * zoomChange).coerceIn(MEMORY_MIN_SCALE, MEMORY_MAX_SCALE)
                                     val next = offset + centroid / oldScale - centroid / newScale -
                                         panChange / oldScale
-                                    offset = clampMemoryOffset(next, newScale, canvasW, canvasH)
+                                    // 缩放锚定双指中心（公式保证指下内容不跑），clamp 只保证内容仍与视口
+                                    // 有交集；固定 ±2 屏的老 clamp 在小 scale 下会把内容拉离手指，表现为
+                                    // 「一捏就飞、松手位置乱跳」。
+                                    offset = clampMemoryOffset(
+                                        next, newScale, canvasW, canvasH,
+                                        contentBounds(positions, nodeWpx, nodeHpx)
+                                    )
                                     scale = newScale
                                 }
                             }
@@ -412,7 +419,10 @@ internal fun MemoryLibraryScreen(
                                 }
                             }
                             // 缩得小时只画标题，卡片变薄、文字渲染量骤减；放大回完整卡片。
-                            val simplified = scale < 0.55f
+                            // 滞回（0.50 进 / 0.62 出）：阈值附近反复横跳会让整屏节点来回重组。
+                            var simplified by remember { mutableStateOf(false) }
+                            if (!simplified && scale < 0.50f) simplified = true
+                            else if (simplified && scale > 0.62f) simplified = false
                             visibleNodes.forEach { memory ->
                                 val p = positions[memory.id] ?: return@forEach
                                 // 按 id 做 key：记忆增删时只重组变化的节点，避免整张图按位置重建。
@@ -450,7 +460,11 @@ internal fun MemoryLibraryScreen(
                             MemoryFab(
                                 icon = FeatherIcons.Link2,
                                 description = "重新布局",
-                                onClick = { layoutSeed++ }
+                                onClick = {
+                                    layoutSeed++
+                                    scale = 1f
+                                    offset = Offset.Zero
+                                }
                             )
                             MemoryFab(
                                 icon = FeatherIcons.Download,
@@ -948,13 +962,49 @@ private fun WeightSlider(label: String, value: Float, onChange: (Float) -> Unit)
     }
 }
 
-// 只做宽松边界（±2 屏），防止整张图被拖丢；不再按 1/scale 卡死，否则缩小后拖不动。
-private fun clampMemoryOffset(offset: Offset, scale: Float, width: Float, height: Float): Offset {
-    if (width <= 0f || height <= 0f) return offset
+/**
+ * 把 offset 限制在「内容与视口至少相交 80 物理 px」的范围内：内容可以大幅滑出屏幕，
+ * 但永远拖不丢——随便往哪个方向拖，总能拖回来。旧版固定 ±2 屏的边界与 scale 无关，
+ * 缩小后世界坐标变宽，同样的手势会被 clamp 卡住，缩放锚点随之漂移。
+ */
+private fun clampMemoryOffset(
+    offset: Offset,
+    scale: Float,
+    width: Float,
+    height: Float,
+    bounds: Rect?
+): Offset {
+    if (width <= 0f || height <= 0f || scale <= 0f) return offset
+    if (bounds == null || bounds.isEmpty) return offset
+    val minVisible = 80f / scale
+    val minX = bounds.left - (width / scale - minVisible)
+    val maxX = bounds.right - minVisible
+    val minY = bounds.top - (height / scale - minVisible)
+    val maxY = bounds.bottom - minVisible
     return Offset(
-        offset.x.coerceIn(-width * 2f, width * 2f),
-        offset.y.coerceIn(-height * 2f, height * 2f)
+        if (minX <= maxX) offset.x.coerceIn(minX, maxX) else offset.x,
+        if (minY <= maxY) offset.y.coerceIn(minY, maxY) else offset.y
     )
+}
+
+/** 当前布局的内容包围盒（世界坐标）；无节点返回 null。 */
+private fun contentBounds(
+    positions: Map<Long, Offset>,
+    nodeWpx: Float,
+    nodeHpx: Float
+): Rect? {
+    if (positions.isEmpty()) return null
+    var left = Float.MAX_VALUE
+    var top = Float.MAX_VALUE
+    var right = -Float.MAX_VALUE
+    var bottom = -Float.MAX_VALUE
+    positions.values.forEach { p ->
+        if (p.x - nodeWpx / 2f < left) left = p.x - nodeWpx / 2f
+        if (p.y - nodeHpx / 2f < top) top = p.y - nodeHpx / 2f
+        if (p.x + nodeWpx / 2f > right) right = p.x + nodeWpx / 2f
+        if (p.y + nodeHpx / 2f > bottom) bottom = p.y + nodeHpx / 2f
+    }
+    return Rect(left, top, right, bottom)
 }
 
 /** 环形初始布局：O(n)，用于进入页面立即出图，也作为力导向的起点。 */

@@ -187,6 +187,7 @@ internal enum class SettingsSection(@param:StringRes val titleRes: Int) {
     Log(R.string.settings_log),
     Permissions(R.string.settings_permissions),
     AppPermissions(R.string.settings_app_permissions),
+    Root(R.string.settings_root),
     BackgroundRun(R.string.settings_category_background),
     RemoteServers(R.string.settings_remote_servers),
     Storage(R.string.settings_storage),
@@ -1535,6 +1536,7 @@ fun SettingsScreen(
                         onOpenPetOverlay = { showPetOverlaySheet = true }
                     )
                 }
+                SettingsSection.Root -> RootSection()
                 SettingsSection.BackgroundRun -> BackgroundRunSection(
                     keepaliveEnabled = keepaliveEnabled,
                     onToggleKeepalive = { viewModel.setKeepaliveEnabled(it) },
@@ -2369,6 +2371,12 @@ internal fun SettingsMenu(
                 icon = FeatherIcons.Shield,
                 title = stringResource(SettingsSection.AppPermissions.titleRes),
                 onClick = { onOpen(SettingsSection.AppPermissions) }
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = FeatherIcons.Terminal,
+                title = stringResource(SettingsSection.Root.titleRes),
+                onClick = { onOpen(SettingsSection.Root) }
             )
             SettingsDivider()
             SettingsRow(

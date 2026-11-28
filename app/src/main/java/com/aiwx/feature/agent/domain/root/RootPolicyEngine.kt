@@ -1,5 +1,6 @@
 package com.aiwx.feature.agent.domain.root
 
+import com.aiwx.feature.settings.data.repository.RootSettings
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -50,13 +51,20 @@ class RootPolicyEngine @Inject constructor() {
             "/data/local/tmp",
             "/storage/emulated/0/Android/data/com.aiwx"
         )
+
+        /** 应用私有数据区：「允许访问其他应用数据」开关的作用范围。 */
+        val OTHER_APPS_PREFIXES = listOf("/data/data", "/data/user/0", "/data/media", "/data/app")
     }
 
     /**
      * @param argv 已 token 化的命令
      * @param resolve 把原始路径交给 root 侧 realpath，失败返回 null
      */
-    suspend fun evaluate(argv: List<String>, resolve: suspend (String) -> String?): RootVerdict {
+    suspend fun evaluate(
+        argv: List<String>,
+        allowOtherAppsData: Boolean,
+        resolve: suspend (String) -> String?
+    ): RootVerdict {
         if (argv.isEmpty()) return RootVerdict.Deny("命令为空")
         val program = argv.first().substringAfterLast('/')
 
@@ -119,6 +127,14 @@ class RootPolicyEngine @Inject constructor() {
         }
         if (writable.any { under(it.realPath, SHARED_ROOT) }) {
             return RootVerdict.Ask(writable, "共享存储的写类操作需要你确认")
+        }
+        // 「允许访问其他应用数据」：/data/data、/data/media 等应用私有区，开启后写类操作直接放行
+        //（/data/adb 仍属系统禁区，前面已拦截）。read 始终放行，与开关无关。
+        if (allowOtherAppsData &&
+            writable.all { t -> OTHER_APPS_PREFIXES.any { under(t.realPath, it) } } &&
+            writable.all { it.op == RootOp.WRITE || it.op == RootOp.READ }
+        ) {
+            return RootVerdict.Allow("已允许访问其他应用数据")
         }
         return RootVerdict.Ask(writable, "该位置不属于已知工作区，需要你确认")
     }

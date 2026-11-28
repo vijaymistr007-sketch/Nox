@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.aiwx.feature.agent.domain.root.RootConsent
 import com.aiwx.feature.agent.domain.root.RootConsentStore
 import com.aiwx.feature.agent.domain.root.SuRunner
+import com.aiwx.feature.settings.data.repository.RootSettings
+import com.aiwx.feature.settings.data.repository.RootSettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,14 +18,18 @@ import javax.inject.Inject
 data class RootAccessState(
     val checking: Boolean = true,
     val available: Boolean = false,
-    val consent: RootConsent = RootConsent.UNKNOWN
+    val consent: RootConsent = RootConsent.UNKNOWN,
+    /** 权限范围设置：允许访问其他应用数据 / 跳过逐次确认。 */
+    val allowOtherAppsData: Boolean = false,
+    val skipConfirmation: Boolean = false
 )
 
 /** 软件权限页的 Root 入口：检测 su 可用性，管理 root 使用授权开关。 */
 @HiltViewModel
 class RootAccessViewModel @Inject constructor(
     private val suRunner: SuRunner,
-    private val consentStore: RootConsentStore
+    private val consentStore: RootConsentStore,
+    private val settingsRepository: RootSettingsRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(RootAccessState())
@@ -31,6 +37,16 @@ class RootAccessViewModel @Inject constructor(
 
     init {
         refresh()
+        viewModelScope.launch {
+            settingsRepository.settingsFlow.collect { settings ->
+                _state.update {
+                    it.copy(
+                        allowOtherAppsData = settings.allowOtherAppsData,
+                        skipConfirmation = settings.skipConfirmation
+                    )
+                }
+            }
+        }
     }
 
     fun refresh() {
@@ -57,5 +73,13 @@ class RootAccessViewModel @Inject constructor(
     fun revokeConsent() {
         consentStore.set(RootConsent.DENIED)
         _state.update { it.copy(consent = RootConsent.DENIED) }
+    }
+
+    fun setAllowOtherAppsData(value: Boolean) {
+        viewModelScope.launch { settingsRepository.setAllowOtherAppsData(value) }
+    }
+
+    fun setSkipConfirmation(value: Boolean) {
+        viewModelScope.launch { settingsRepository.setSkipConfirmation(value) }
     }
 }

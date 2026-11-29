@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.graphics.painter.Painter
@@ -157,7 +158,7 @@ private fun MarkdownImageTransformer.videoImageData(link: String): ImageData? {
                 runCatching {
                     val file = fileAccess.copyToLocal(link)
                     mediaUri = Uri.fromFile(file)
-                    firstFrame(file.absolutePath)?.let { BitmapPainter(it) }
+                    firstFrame(file.absolutePath)?.asImageBitmap()?.let { BitmapPainter(it) }
                 }.getOrNull()
             }
         }

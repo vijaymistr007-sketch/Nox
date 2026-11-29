@@ -1535,6 +1535,8 @@ fun AIChatPanel(
         MarkdownImageTransformer(viewModel.fileAccess)
     }
     val imageViewerState = rememberImageViewerState()
+    // markdown 视频卡片点击后打开的全屏播放器
+    var markdownVideoUri by remember { mutableStateOf<android.net.Uri?>(null) }
     val viewerDecodeSpec = rememberViewerDecodeSpec()
     val chatImageLoad = remember(viewModel.fileAccess, viewerDecodeSpec) {
         chatImageLoader(context, viewModel.fileAccess, viewerDecodeSpec.maxEdge, viewerDecodeSpec.maxPixels)
@@ -1627,6 +1629,7 @@ fun AIChatPanel(
     CompositionLocalProvider(
         LocalChatBubbleStyle provides chatBubbleStyle,
         LocalMarkdownImageTransformer provides markdownImageTransformer,
+        LocalVideoPlayerHost provides { uri -> markdownVideoUri = uri },
         LocalImageViewer provides imageViewerState,
         LocalAttachmentOpener provides attachmentOpener,
         LocalAttachmentFileAccess provides viewModel.fileAccess,
@@ -1637,6 +1640,9 @@ fun AIChatPanel(
             onStop = { id -> viewModel.stopAgentSession(id) }
         )
     ) {
+        markdownVideoUri?.let { uri ->
+            FullscreenVideoDialog(mediaUri = uri, onDismiss = { markdownVideoUri = null })
+        }
         Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),

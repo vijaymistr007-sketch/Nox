@@ -25,8 +25,11 @@ internal object MarkdownPreprocessor {
 
     fun process(raw: String): String {
         if (raw.isEmpty()) return raw
-        // 无需处理的快速路径：既没有 HTML 标签、没有 $ 或 \( / \[ 数学定界符，也没有 & 实体
-        if (!raw.contains('<') && !raw.contains('$') && !raw.contains('\\') && !raw.contains('&')) return raw
+        // 无需处理的快速路径：既没有 HTML 标签、没有 $ 或 \( / \[ 数学定界符、没有 & 实体，
+        // 也没有 markdown 链接（视频链接改写要用）
+        if (!raw.contains('<') && !raw.contains('$') && !raw.contains('\\') && !raw.contains('&') &&
+            !raw.contains("](")
+        ) return raw
 
         synchronized(cache) { cache[raw] }?.let { return it }
 
@@ -136,8 +139,32 @@ internal object MarkdownPreprocessor {
     private fun processNormal(input: String): String {
         var s = extractMath(input)
         s = Parser.unescapeEntities(s, false)
+        s = rewriteVideoLinks(s)
         return neutralizeHtmlOpenBracket(s)
     }
+
+    /**
+     * 视频链接改写成图片语法：`[文字](xxx.mp4)` → `![文字](xxx.mp4)`。
+     *
+     * 聊天渲染器只对图片节点走 [com.aiwx.feature.agent.presentation.component.MarkdownImageTransformer]，
+     * 链接节点一律是蓝色文字；插件/模型把视频以链接形式发出来时，改写后就能被视频块接管、内嵌播放。
+     * 已经是图片语法的（前面有 `!`）不重复加。
+     */
+    private fun rewriteVideoLinks(s: String): String {
+        if (!s.contains("](")) return s
+        return VIDEO_LINK.replace(s) { m ->
+            val url = m.groupValues[2]
+            if (isVideoUrl(url)) "![${m.groupValues[1]}]($url)" else m.value
+        }
+    }
+
+    private fun isVideoUrl(url: String): Boolean {
+        val clean = url.substringBefore('?').substringBefore('#').lowercase()
+        return VIDEO_EXTENSIONS.any { clean.endsWith(it) }
+    }
+
+    private val VIDEO_LINK = Regex("""(?<!!)\[([^\]]*)\]\(([^)\s]+)\)""")
+    private val VIDEO_EXTENSIONS = listOf(".mp4", ".webm", ".mov", ".m4v", ".mkv", ".3gp")
 
     /**
      * 聊天流不渲染 HTML：在 `<` 后插入零宽空格（U+200B），标签就不会被解析成 HTML_TAG 节点。

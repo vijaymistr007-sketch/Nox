@@ -299,6 +299,16 @@ internal fun MarkdownContent(
                         SafeMarkdownHighlightedCode(code, language, style, highlightsBuilder, showHeader = true)
                     }
                 },
+                // 图片节点：视频链接（Preprocessor 已把 `[文字](x.mp4)` 改写成图片语法）走内嵌播放器，
+                // 其余仍交给库默认图片渲染（MarkdownImageTransformer 负责解码）。
+                image = { model ->
+                    val link = extractMarkdownImageLink(model.content)
+                    if (link != null && isVideoLink(link)) {
+                        MarkdownVideoBlock(link)
+                    } else {
+                        com.mikepenz.markdown.compose.elements.MarkdownImage(model.content, model.node)
+                    }
+                },
                 // 库默认 maxLines=1 + Ellipsis，单元格长文会被截断；这里放开为完整多行显示。
                 table = {
                     MarkdownTable(
@@ -480,4 +490,64 @@ private fun PlainMarkdownText(
         modifier = modifier,
         style = MaterialTheme.typography.bodyMedium.copy(color = color, lineHeight = 20.sp)
     )
+}
+
+/** 从 `![alt](url)` 里取 url；取不到返回 null。 */
+private fun extractMarkdownImageLink(content: String): String? {
+    val start = content.indexOf("](")
+    if (start < 0) return null
+    val end = content.indexOf(')', start + 2)
+    if (end < 0) return null
+    return content.substring(start + 2, end).trim().ifBlank { null }
+}
+
+private val VIDEO_LINK_EXTENSIONS = listOf(".mp4", ".webm", ".mov", ".m4v", ".mkv", ".3gp")
+
+private fun isVideoLink(link: String): Boolean {
+    val clean = link.substringBefore('?').substringBefore('#').lowercase()
+    return VIDEO_LINK_EXTENSIONS.any { clean.endsWith(it) }
+}
+
+/**
+ * Markdown 里的视频块：内嵌 ExoPlayer 播放器。
+ *
+ * 本地路径（容器路径 / `file://`）先经 [LocalAttachmentFileAccess] 落到宿主文件再播；
+ * http(s) 直接交给 ExoPlayer 流式播放。加载失败时显示原因，不静默吞掉。
+ */
+@Composable
+private fun MarkdownVideoBlock(link: String) {
+    val fileAccess = LocalAttachmentFileAccess.current
+    var mediaUri by remember(link) { mutableStateOf<android.net.Uri?>(null) }
+    var loadError by remember(link) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(link, fileAccess) {
+        mediaUri = withContext(Dispatchers.IO) {
+            runCatching {
+                if (link.startsWith("http://") || link.startsWith("https://")) {
+                    android.net.Uri.parse(link)
+                } else {
+                    val access = fileAccess ?: error("无法访问文件")
+                    android.net.Uri.fromFile(access.copyToLocal(link))
+                }
+            }.onFailure { loadError = it.message ?: it.javaClass.simpleName }.getOrNull()
+        }
+    }
+
+    val shown = mediaUri
+    when {
+        shown != null -> InlineVideoPlayer(
+            mediaUri = shown,
+            modifier = Modifier.padding(vertical = 4.dp)
+        )
+        loadError != null -> Text(
+            text = "无法加载视频：$loadError",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.error
+        )
+        else -> Text(
+            text = "正在准备视频…",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }

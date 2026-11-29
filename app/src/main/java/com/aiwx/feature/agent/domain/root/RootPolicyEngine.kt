@@ -19,7 +19,21 @@ class RootPolicyEngine @Inject constructor() {
             "ls", "cat", "stat", "getprop", "ps", "id", "whoami", "uname", "df", "du",
             "readlink", "realpath", "find", "grep", "head", "tail", "wc", "md5sum",
             "sha256sum", "lsattr", "logcat", "dumpsys", "uptime", "date", "echo",
-            "printf", "which", "type", "printenv", "mount"
+            "printf", "which", "type", "printenv", "mount",
+            // 系统查询类：只读，不该逐条弹窗（pm/settings 的写子命令见 READ_ONLY_SUBCOMMANDS）
+            "getenforce", "getevent", "ifconfig", "ip", "netstat", "ss", "top", "free",
+            "pidof", "pgrep", "lsof", "vmstat", "uptime", "hostname", "getconf"
+        )
+
+        /**
+         * 带子命令的只读白名单：`pm list packages`、`settings get` 这类查询不该弹窗，
+         * 而 `pm install`、`settings put` 仍是写操作，走 Ask。
+         */
+        val READ_ONLY_SUBCOMMANDS = mapOf(
+            "pm" to setOf("list", "path", "dump", "get-max-users", "get-install-location", "get-user-restriction"),
+            "settings" to setOf("get", "list"),
+            "appops" to setOf("get", "query-op"),
+            "wm" to setOf("size", "density")
         )
 
         /** 写类命令及其操作类型。 */
@@ -77,7 +91,9 @@ class RootPolicyEngine @Inject constructor() {
             if (writable) return RootVerdict.Deny("root 通道不允许把系统分区重挂载为可写")
         }
 
-        val op = if (program in READ_ONLY_COMMANDS) RootOp.READ
+        val subcommand = argv.getOrNull(1)?.substringAfterLast('/')
+        val readOnlySub = subcommand != null && READ_ONLY_SUBCOMMANDS[program]?.contains(subcommand) == true
+        val op = if (program in READ_ONLY_COMMANDS || readOnlySub) RootOp.READ
         else WRITE_COMMANDS[program]
             ?: when {
                 program in DELETE_COMMANDS -> RootOp.DELETE

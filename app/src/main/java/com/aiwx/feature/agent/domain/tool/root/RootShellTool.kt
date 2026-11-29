@@ -30,7 +30,7 @@ class RootShellTool @Inject constructor(
 
     private companion object {
         const val TAG = "RootShellTool"
-        const val DEFAULT_TIMEOUT_SECONDS = 120L
+        const val DEFAULT_TIMEOUT_SECONDS = 30L
         const val MAX_TIMEOUT_SECONDS = 1_800L
     }
 

@@ -1,6 +1,7 @@
 package com.aiwx.feature.agent.domain.root
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,6 +19,10 @@ import javax.inject.Singleton
 @Singleton
 class RootApprovalManager @Inject constructor() {
 
+    private companion object {
+        const val APPROVAL_TIMEOUT_MS = 60_000L
+    }
+
     private val mutex = Mutex()
 
     private val _pending = MutableStateFlow<PendingRootApproval?>(null)
@@ -32,7 +37,9 @@ class RootApprovalManager @Inject constructor() {
         currentDecision = decision
         _pending.value = request
         try {
-            decision.await()
+            // 弹窗可能被聊天区滚动挡住/用户没注意：最多等 60 秒，超时按拒绝处理，
+            // 避免工具线程无限挂起（表现为「正在调用工具」一直转圈）。
+            withTimeoutOrNull(APPROVAL_TIMEOUT_MS) { decision.await() } ?: RootApprovalChoice.DENY
         } finally {
             if (currentId == request.id) {
                 currentId = null

@@ -5,6 +5,8 @@ import com.aiwx.R
 import com.aiwx.feature.agent.data.local.dao.AgentMessageDao
 import com.aiwx.feature.agent.data.local.dao.ChatSessionDao
 import com.aiwx.feature.agent.data.local.entity.AgentMessageEntity
+import com.aiwx.feature.agent.presentation.MessageRole
+import java.util.UUID
 import com.aiwx.feature.agent.data.local.entity.ChatSessionEntity
 import com.aiwx.feature.agent.domain.model.AgentMode
 import com.aiwx.feature.agent.domain.model.ReasoningEffort
@@ -163,6 +165,42 @@ class PluginChatService @Inject constructor(
         submit(AgentChatRequest.Send(session.id, text, session.workspacePath))
         return buildJsonObject {
             put("sessionId", session.id)
+            put("accepted", true)
+        }
+    }
+
+    /**
+     * 插件直接往会话里插一条助手消息（图片/视频卡片），不经过 AI 轮次。
+     *
+     * `url` 优先（http/https 由聊天区远程加载，插件无需下载到本地）；`path` 用于容器内已有文件。
+     * 消息以 markdown 图片语法落库，聊天区按扩展名分流到图片/视频渲染。
+     */
+    suspend fun sendAttachment(pluginId: String, params: JsonObject): JsonElement {
+        ensureActive(pluginId)
+        val workspace = requireWorkspace()
+        val sessionId = PluginHostPaths.requireString(params, "sessionId").trim()
+        val session = requireSession(sessionId, workspace)
+        val url = optionalString(params, "url")?.trim()?.takeIf { it.isNotEmpty() }
+        val path = optionalString(params, "path")?.trim()?.takeIf { it.isNotEmpty() }
+        val caption = optionalString(params, "caption")?.trim().orEmpty()
+        val target = url ?: path ?: throw paramInvalid("url or path required")
+        val markdown = buildString {
+            if (caption.isNotEmpty()) append(caption).append("\n\n")
+            append("![](").append(target).append(")")
+        }
+        val messageId = UUID.randomUUID().toString()
+        agentMessageDao.insert(
+            AgentMessageEntity(
+                id = messageId,
+                sessionId = session.id,
+                role = MessageRole.ASSISTANT.name,
+                content = markdown,
+                timestamp = System.currentTimeMillis()
+            )
+        )
+        return buildJsonObject {
+            put("sessionId", session.id)
+            put("messageId", messageId)
             put("accepted", true)
         }
     }

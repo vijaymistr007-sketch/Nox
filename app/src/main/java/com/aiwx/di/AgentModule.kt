@@ -105,6 +105,7 @@ import com.aiwx.feature.agent.domain.tool.knowledge.KnowledgeTool
 import com.aiwx.feature.agent.domain.tool.memory.MemoryTool
 import com.aiwx.feature.agent.domain.tool.mode.PlanApprovalManager
 import com.aiwx.feature.agent.domain.tool.goal.GoalStatusTool
+import com.aiwx.feature.agent.domain.tool.session.SessionTool
 import com.aiwx.feature.agent.domain.tool.search.WebFetchTool
 import com.aiwx.feature.agent.domain.tool.search.WebSearchTool
 import com.aiwx.feature.agent.domain.tool.browser.BrowserTool
@@ -432,6 +433,7 @@ object AgentModule {
         webSearchTool: WebSearchTool,
         webFetchTool: WebFetchTool,
         goalStatusTool: GoalStatusTool,
+        sessionTool: SessionTool,
         todoTool: TodoTool,
         memoryTool: MemoryTool,
         knowledgeTool: KnowledgeTool,
@@ -462,6 +464,7 @@ object AgentModule {
             register("websearch", webSearchTool)
             register("webfetch", webFetchTool)
             register("goalStatus", goalStatusTool)
+            register("sessions", sessionTool)
             register("todo", todoTool)
             register("memory", memoryTool)
             register("knowledge", knowledgeTool)

@@ -8,6 +8,7 @@ import com.aiwx.core.datastore.preferencesCorruptionHandler
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -48,11 +49,11 @@ class RootSettingsRepository @Inject constructor(
         RootSettings(allowOtherAppsData = o, skipConfirmation = s)
     }
 
-    suspend fun snapshot(): RootSettings {
-        var value = RootSettings()
-        settingsFlow.collect { value = it }
-        return value
-    }
+    /**
+     * 读一次当前设置。必须用 [first] 而不是 `collect`——DataStore 的 flow 永不完成，
+     * `collect` 会一直挂起，调用方（RootCommandGateway）每次执行 root 命令都会卡死在这里。
+     */
+    suspend fun snapshot(): RootSettings = settingsFlow.first()
 
     suspend fun setAllowOtherAppsData(value: Boolean) =
         context.rootSettingsDataStore.edit { it[OTHER_APPS_KEY] = value }

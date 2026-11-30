@@ -70,9 +70,17 @@ internal object RemoteImageCache {
         val target = File(dir, sha256(url) + ".img")
         if (target.isFile && target.length() in 1..MAX_BYTES) return target
         return try {
+            // 用桌面浏览器 UA + 常见 Accept：不少图床（Cloudflare 前置）会拦非浏览器 UA，
+            // 直接 403/挑战页。这里只影响图片下载，不影响其他 API 请求。
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "Aiwx/1.0")
+                .header(
+                    "User-Agent",
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+                        "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+                )
+                .header("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
+                .header("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
                 .build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {

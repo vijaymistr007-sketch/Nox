@@ -1,11 +1,13 @@
 package com.aiwx.feature.plugin.runtime
 
 import android.content.Context
+import android.util.Base64
 import com.aiwx.R
 import com.aiwx.feature.agent.data.local.dao.AgentMessageDao
 import com.aiwx.feature.agent.data.local.dao.ChatSessionDao
 import com.aiwx.feature.agent.data.local.entity.AgentMessageEntity
 import com.aiwx.feature.agent.presentation.MessageRole
+import java.io.File
 import java.util.UUID
 import com.aiwx.feature.agent.data.local.entity.ChatSessionEntity
 import com.aiwx.feature.agent.domain.model.AgentMode
@@ -182,8 +184,17 @@ class PluginChatService @Inject constructor(
         val session = requireSession(sessionId, workspace)
         val url = optionalString(params, "url")?.trim()?.takeIf { it.isNotEmpty() }
         val path = optionalString(params, "path")?.trim()?.takeIf { it.isNotEmpty() }
+        val base64 = optionalString(params, "base64")?.trim()?.takeIf { it.isNotEmpty() }
+        val mime = optionalString(params, "mime")?.trim()?.takeIf { it.isNotEmpty() }
         val caption = optionalString(params, "caption")?.trim().orEmpty()
-        val target = url ?: path ?: throw paramInvalid("url or path required")
+        // base64 优先：插件自己下载（能过 Cloudflare / 带登录态），宿主落盘到容器可见目录，
+        // 绕开「插件沙箱与容器不是同一文件系统」的问题。
+        val target = when {
+            base64 != null -> savePluginMedia(base64, mime)
+            url != null -> url
+            path != null -> path
+            else -> throw paramInvalid("url, path or base64 required")
+        }
         val markdown = buildString {
             if (caption.isNotEmpty()) append(caption).append("\n\n")
             append("![](").append(target).append(")")
@@ -203,6 +214,32 @@ class PluginChatService @Inject constructor(
             put("messageId", messageId)
             put("accepted", true)
         }
+    }
+
+    /**
+     * 把插件传来的 base64 媒体落盘到 `~/.aiwx/plugin-media/`（宿主 filesDir/aiwx 映射到容器 ~/.aiwx），
+     * 返回容器路径供 markdown 引用。单文件上限 20MB。
+     */
+    private fun savePluginMedia(base64: String, mime: String?): String {
+        val bytes = try {
+            Base64.decode(base64, Base64.DEFAULT)
+        } catch (e: IllegalArgumentException) {
+            throw paramInvalid("base64 decode failed")
+        }
+        if (bytes.isEmpty()) throw paramInvalid("base64 is empty")
+        if (bytes.size > MAX_MEDIA_BYTES) throw paramInvalid("media too large (max 20MB)")
+        val ext = when {
+            mime?.contains("video/") == true -> ".mp4"
+            mime?.contains("png") == true -> ".png"
+            mime?.contains("webp") == true -> ".webp"
+            mime?.contains("gif") == true -> ".gif"
+            else -> ".jpg"
+        }
+        val dir = File(File(context.filesDir, "aiwx"), "plugin-media")
+        if (!dir.isDirectory && !dir.mkdirs()) throw paramInvalid("cannot create media dir")
+        val name = "plugin-" + System.currentTimeMillis() + "-" + UUID.randomUUID().toString().take(8) + ext
+        File(dir, name).writeBytes(bytes)
+        return "~/.aiwx/plugin-media/$name"
     }
 
     suspend fun setDraft(pluginId: String, params: JsonObject): JsonElement {
@@ -609,6 +646,8 @@ class PluginChatService @Inject constructor(
         const val DEFAULT_MESSAGE_LIMIT = 50
         const val MAX_MESSAGE_LIMIT = 200
         const val MAX_TITLE_CHARS = 100
+        const val MAX_MEDIA_BYTES = 20L * 1024 * 1024
+
         const val MAX_MESSAGE_CHARS = 32_000
         const val MAX_LISTED_MESSAGE_CHARS = 1_000_000
         const val MAX_REASONING_CHARS = 8_000

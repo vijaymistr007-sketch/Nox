@@ -420,6 +420,9 @@ fun ProviderEditorScreen(
 
     if (showProxyPage || showKeysPage) {
         BackHandler {
+            // 子页（Key 管理 / 代理）里的改动只存在内存状态，返回时必须落库，
+            // 否则用户改完开关直接切去聊天，配置仍是旧值。
+            saveCurrent()
             showProxyPage = false
             showKeysPage = false
         }
@@ -1039,7 +1042,10 @@ fun ProviderEditorScreen(
                 password = proxyPassword
             ),
             testState = proxyTestState,
-            onBack = { showProxyPage = false },
+            onBack = {
+                saveCurrent()
+                showProxyPage = false
+            },
             onSetEnabled = { proxyEnabled = it },
             onSetType = { proxyType = it },
             onSetHost = { proxyHost = it },
@@ -1069,7 +1075,10 @@ fun ProviderEditorScreen(
             deleteKeyAfterSwitch = deleteKeyAfterSwitch,
             cooldownMinutes = keyCooldownMinutes,
             switchStatusCodes = keySwitchStatusCodes,
-            onBack = { showKeysPage = false },
+            onBack = {
+                saveCurrent()
+                showKeysPage = false
+            },
             onSetStrategy = { keyRotationStrategy = it },
             onSetDeleteKeyAfterSwitch = { deleteKeyAfterSwitch = it },
             onSetCooldownMinutes = { keyCooldownMinutes = it },

@@ -336,6 +336,28 @@ class StatefulAgentWorkflow @Inject constructor(
                                 error
                             )
                         }
+                        // 用完即删：切换成功后把失败的 Key 从配置里移除。
+                        // 重新读最新配置再写，避免覆盖用户同时改的其它字段。
+                        if (config.deleteKeyAfterSwitch) {
+                            runCatching {
+                                val latest = aiProviderRepository.getProviderById(config.id) ?: config
+                                val remaining = latest.apiKeys.filter { it.value != failedKey }
+                                if (remaining.isNotEmpty()) {
+                                    aiProviderRepository.saveProvider(
+                                        latest.copy(
+                                            apiKeys = remaining,
+                                            apiKey = remaining.first().value
+                                        )
+                                    )
+                                    FileLogger.i(
+                                        TAG,
+                                        "用完即删：已移除 Key ${failedKey.takeLast(4)}，剩余 ${remaining.size} 个"
+                                    )
+                                }
+                            }.onFailure {
+                                FileLogger.w(TAG, "用完即删：移除 Key 失败", it)
+                            }
+                        }
                         KeySwitchOutcome(switched.newKey, switched.newIndex, switched.total)
                     }
                 }
